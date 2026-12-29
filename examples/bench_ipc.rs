@@ -11,6 +11,11 @@ use std::{
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = env::args_os().skip(1);
     let binary = args.next().ok_or("missing executable")?;
+    let pair = match args.next().as_deref().and_then(|a| a.to_str()) {
+        Some("socket_pair") => true,
+        Some("pipes") => false,
+        _ => return Err("expected socket_pair or pipes".into()),
+    };
     let mut cases = vec![];
     for path in args {
         cases.push(fs::read_to_string(path)?);
@@ -18,17 +23,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if cases.len() != 42 {
         return Err("expected 42 source files".into());
     }
-    let mut packet = Vec::with_capacity(2048);
-    let mut results = Vec::with_capacity(42 * 112);
-    let mut line = String::with_capacity(512);
+    let mut command = Command::new(binary);
+    command.args(["ipc", "--backend", "jit", "--fuel", "600000"]);
     let launched = Instant::now();
-    let mut child = Command::new(binary)
-        .args(["ipc", "--backend", "jit", "--fuel", "600000"])
+    if pair {
+        #[cfg(unix)]
+        {
+            let (child, tx, reader) = transport::spawn_pair(command)?;
+            return measure(child, tx, reader, cases, launched, "socket_pair");
+        }
+        #[cfg(not(unix))]
+        return Err("socket pairs require Unix".into());
+    }
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()?;
-    let mut stdin = child.stdin.take().ok_or("missing stdin")?;
-    let mut reader = BufReader::new(child.stdout.take().ok_or("missing stdout")?);
+    let tx = child.stdin.take().ok_or("missing stdin")?;
+    let rx = child.stdout.take().ok_or("missing stdout")?;
+    measure(child, tx, rx, cases, launched, "pipes")
+}
+#[cfg(unix)]
+#[path = "../src/transport.rs"]
+mod transport;
+fn measure(
+    mut child: std::process::Child,
+    mut stdin: impl Write,
+    rx: impl Read,
+    cases: Vec<String>,
+    launched: Instant,
+    transport: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut packet = Vec::with_capacity(2048);
+    let mut results = Vec::with_capacity(42 * 112);
+    let mut line = String::with_capacity(512);
+    let mut reader = BufReader::new(rx);
     let mut first = 0;
     for pass in 0..112 {
         for (index, src) in cases.iter().enumerate() {
@@ -86,7 +115,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut out = io::BufWriter::new(io::stdout().lock());
     writeln!(
         out,
-        "{{\"backend\":{},\"launch_to_first_ns\":{first}}}",
+        "{{\"transport\":\"{transport}\",\"backend\":{},\"launch_to_first_ns\":{first}}}",
         json::quote("jit")
     )?;
     for (ns, line) in results {

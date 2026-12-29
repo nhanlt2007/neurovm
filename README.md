@@ -8,7 +8,7 @@
 <img alt="MCP over stdio" src="https://img.shields.io/badge/MCP-stdio-48557a">
 </p>
 
-**Verify before you execute.** NeuroVM 0.6 combines a typed Rust bytecode interpreter, a relational loop verifier and two native compilation paths. All backends enforce deterministic fuel limits. The interpreter-only build has zero Cargo dependencies.
+**Verify before you execute.** NeuroVM 0.7 combines a typed Rust bytecode interpreter, a relational loop verifier and two native compilation paths. All backends enforce deterministic fuel limits. The interpreter-only build has zero Cargo dependencies.
 
 Give an agent a small arithmetic language with no file or network access. A statically impossible array index gets a line and register diagnostic. A loop that keeps running spends its fuel and stops. Every run returns a machine-readable receipt.
 
@@ -124,50 +124,83 @@ with subprocess.Popen(["neurovm", "ipc", "--backend", "jit"],
     worker.wait(timeout=5)
 ```
 
+### Lower latency on macOS
+
+The v0.7.0 Rust client can launch the worker with two private, unnamed Unix socket pairs. Each direction has its own reader and blocking writer. A bounded polling period keeps the reader ready during bursts and costs extra CPU while traffic is active. An idle worker returns to a blocking read. The wire format, verification, host policy and JSON receipts are identical to those of the pipe client.
+
+```rust
+use neurovm::transport::spawn_pair;
+use std::{io::{self, BufRead, BufReader, Write}, process::Command};
+
+fn main() -> io::Result<()> {
+    let mut cmd = Command::new("neurovm");
+    cmd.args(["ipc", "--backend", "jit"]);
+    let (mut child, mut send, receive) = spawn_pair(cmd)?;
+    let mut replies = BufReader::new(receive);
+    for source in ["return 6*7;", "return 1/0;"] {
+        let mut frame = Vec::new();
+        frame.extend_from_slice(&(source.len() as u32).to_le_bytes());
+        frame.extend_from_slice(&100_000u32.to_le_bytes());
+        frame.extend_from_slice(source.as_bytes());
+        send.write_all(&frame)?;
+        let mut line = String::new();
+        if replies.read_line(&mut line)? == 0 { break; }
+        print!("{line}");
+    }
+    drop(send);
+    if !child.wait()?.success() { return Err(io::Error::other("worker failed")); }
+    Ok(())
+}
+```
+
+Use the [Unix client helper](src/transport.rs) with a trusted executable path. It sets `--socket-pair` and passes the child endpoints as stdin and stdout. Ordinary `neurovm ipc` still uses standard I/O and works with the Python client above on all platforms. Use one connection per trust domain and impose host deadlines.
+
 ## Measured performance
 
 The [release report](benchmarks/eval_report.json) was generated on macOS ARM64 with Rust 1.101.0. All three configurations returned the 15 expected values and blocked 27 adverse cases. The verifier rejected 16 before execution and the runtime stopped 11. **TP 27 · FP 0 · TN 15 · FN 0** on this corpus.
 
-The [five-platform release](https://github.com/nhanlt2007/neurovm/releases/tag/v0.6.0) has a separate combined report. The following local figures measure `--backend jit` with a fresh engine per evaluation. All 26 programs that reached compilation contributed 101 samples each, including programs that trapped. Static rejections appear separately in the full report.
+The [five-platform release](https://github.com/nhanlt2007/neurovm/releases/tag/v0.7.0) has a separate combined report. The following local figures measure `--backend jit` with a fresh engine per evaluation. All 26 programs that reached compilation contributed 101 samples each, including programs that trapped. Static rejections appear separately in the full report.
 
 ### Local round trips
 
-A separate Rust client timed the complete request through JSON decoding. Each row covers programs that reached execution, including runtime traps. The first pass, repeated programs, forced cache misses and new CLI processes are measured separately. See the [IPC methodology](benchmarks/README.md) and the five-platform release for individual results.
+A separate Rust client used private Unix socket pairs on this Mac and timed the complete request through JSON decoding. Each row covers programs that reached execution, including runtime traps. The first pass, repeated programs, forced cache misses and new CLI processes are measured separately. See the [IPC methodology](benchmarks/README.md) and the five-platform release for individual results.
 
 | Client measurement (µs) | Samples | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |
-| IPC first pass | 26 | 17.167 | 30.000 | 1309.208 |
-| IPC repeated programs | 2626 | 7.916 | 21.625 | 57.625 |
-| IPC forced compilation | 260 | 18.959 | 41.167 | 116.083 |
-| CLI launch through exit | 260 | 2806.291 | 3787.125 | 4458.042 |
+| IPC first pass | 26 | 27.041 | 277.958 | 3003.166 |
+| IPC repeated programs | 2626 | 8.333 | 17.375 | 216.125 |
+| IPC forced compilation | 260 | 19.208 | 43.750 | 249.333 |
+| Pipe control repeated | 2626 | 15.667 | 98.250 | 405.750 |
+| Pipe control forced compilation | 260 | 30.959 | 70.958 | 119.334 |
+| CLI launch through exit | 260 | 5731.625 | 7401.459 | 8479.833 |
 
-Starting the IPC child and receiving the first decoded receipt took 1561.167 µs locally.
+Starting the IPC child and receiving the first decoded receipt took 3510.750 µs locally.
 
 ### Local engine and CLI details
 
 | JIT first use (µs) | Samples | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |
-| Lowering and native compilation | 2626 | 1.750 | 2.917 | 5.166 |
-| Parse through first execution | 2626 | 5.041 | 8.333 | 11.625 |
-| Compilation per CLI process | 26 | 8.041 | 13.583 | 16.292 |
-| First evaluation per CLI process | 26 | 23.292 | 33.917 | 38.792 |
-| Parent launch through CLI exit | 26 | 2731.542 | 3127.292 | 3140.750 |
+| Lowering and native compilation | 2626 | 3.000 | 4.125 | 5.875 |
+| Parse through first execution | 2626 | 8.250 | 13.042 | 15.500 |
+| Compilation per CLI process | 26 | 14.583 | 17.500 | 18.875 |
+| First evaluation per CLI process | 26 | 38.625 | 47.958 | 61.042 |
+| Parent launch through CLI exit | 26 | 5854.750 | 7237.792 | 8486.083 |
 
 The last row includes process creation, file I/O, output capture and exit. The other rows use internal timers. Each of the 26 CLI observations comes from a separate process with one program and no warmup. At this sample size p99 is the slowest input. Warm samples include fresh parsing and verification with a one-entry code cache. Warm and all-case cold columns below include all 42 programs. Each column uses 4,242 evaluations per configuration.
 
 | Configuration | Warm p50 (µs) | Warm p95 (µs) | Warm p99 (µs) | Cold p95 (µs) | Cold p99 (µs) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interpreter-only build | 0.417 | 2.875 | 4.209 | 3.875 | 4.542 |
-| Default build, interpreter | 0.458 | 3.833 | 4.333 | 4.042 | 4.625 |
-| Default build, single-pass JIT | 0.417 | 2.375 | 3.750 | 8.000 | 10.583 |
+| Interpreter-only build | 0.667 | 5.208 | 7.834 | 6.375 | 8.125 |
+| Default build, interpreter | 0.709 | 5.000 | 7.042 | 6.167 | 7.833 |
+| Default build, single-pass JIT | 0.708 | 4.084 | 6.208 | 11.708 | 14.375 |
 
 These three extra workloads are separate from the 42-case score. Speedup divides default-build interpreter warm p50 by JIT warm p50.
 
 | Workload | Interpreter-only p50 (µs) | Interpreter p50 (µs) | JIT p50 (µs) | Speedup |
 | --- | ---: | ---: | ---: | ---: |
-| 2,048-term dot product | 84.791 | 85.292 | 11.292 | 7.55× |
-| Sieve below 512 | 27.292 | 27.166 | 5.500 | 4.94× |
-| 100 × 100 nested loops | 188.208 | 191.791 | 18.916 | 10.14× |
+| 2,048-term dot product | 152.167 | 140.000 | 18.750 | 7.47× |
+| Sieve below 512 | 47.375 | 46.833 | 9.167 | 5.11× |
+| 100 × 100 nested loops | 314.875 | 313.667 | 31.375 | 10.00× |
 
 Run `neurovm bench` to compare the interpreter and single-pass JIT. Use `neurovm bench --backend cranelift` to measure optimizing compilation separately. The [methodology](benchmarks/README.md) explains the independent binary checks, memory-case fuel policy and nearest-rank percentiles. Timings depend on the program and host. Tracing and optimizing compilation can cost substantially more.
 

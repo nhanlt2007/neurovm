@@ -28,14 +28,22 @@ fn process(
                 "IPC frame exceeds host limits",
             ));
         }
-        source.resize(n, 0);
-        input.read_exact(&mut source)?;
-        let src = std::str::from_utf8(&source).map_err(io::Error::other)?;
         let policy = Policy {
             max_fuel,
             ..host.clone()
         };
-        let r = resident.run(src, &policy);
+        let buffered = if n == 0 { &[][..] } else { input.fill_buf()? };
+        let r = if let Some(bytes) = buffered.get(..n) {
+            let src = std::str::from_utf8(bytes).map_err(io::Error::other)?;
+            let r = resident.run(src, &policy);
+            input.consume(n);
+            r
+        } else {
+            source.resize(n, 0);
+            input.read_exact(&mut source)?;
+            let src = std::str::from_utf8(&source).map_err(io::Error::other)?;
+            resident.run(src, &policy)
+        };
         line.clear();
         writeln!(&mut line, "{}", Receipt(&r)).map_err(io::Error::other)?;
         output.write_all(line.as_bytes())?;
@@ -45,6 +53,23 @@ fn process(
 }
 pub fn serve(backend: Backend, host: &Policy) -> io::Result<()> {
     process(io::stdin().lock(), io::stdout().lock(), backend, host)
+}
+#[cfg(unix)]
+pub fn serve_pair(backend: Backend, host: &Policy) -> io::Result<()> {
+    use std::{
+        os::{fd::AsFd, unix::net::UnixStream},
+        time::Duration,
+    };
+    // Only the inherited reader is switched to nonblocking mode. Keep the
+    // dedicated stdout writer blocking, including for partial writes.
+    let rx = UnixStream::from(io::stdin().as_fd().try_clone_to_owned()?);
+    let input = neurovm::transport::BurstReader::new(rx, Duration::from_micros(24))?;
+    process(
+        io::BufReader::new(input),
+        io::stdout().lock(),
+        backend,
+        host,
+    )
 }
 #[cfg(test)]
 mod tests {

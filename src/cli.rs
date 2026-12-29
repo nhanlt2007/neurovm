@@ -88,7 +88,7 @@ const HELP: &str = "neurovm verify|run|inspect FILE [--fuel N] [--mem-kb N] [--m
     [--backend interpreter|jit|cranelift] [--strict-bounded-loops] [--deny-sin] [--trace] [--json]
 neurovm bench [--backend interpreter|jit|cranelift]
 neurovm mcp
-neurovm ipc [--backend interpreter|jit|cranelift] [--fuel N] [--strict-bounded-loops] [--deny-sin]
+neurovm ipc [--socket-pair (Unix)] [--backend interpreter|jit|cranelift] [--fuel N] [--strict-bounded-loops] [--deny-sin]
 Use - to read source from stdin. Receipts go to stdout, traces to stderr.";
 pub fn dispatch() -> Result<u8> {
     let mut args = env::args_os()
@@ -127,7 +127,12 @@ pub fn dispatch() -> Result<u8> {
     let mut p = Policy::default();
     let mut trace = cmd == "inspect";
     let mut file = None;
+    let mut pair = false;
     while let Some(a) = args.next() {
+        if cmd == "ipc" && a == "--socket-pair" && !pair {
+            pair = true;
+            continue;
+        }
         if cmd == "ipc"
             && !matches!(
                 a.as_str(),
@@ -157,7 +162,14 @@ pub fn dispatch() -> Result<u8> {
         }
     }
     if cmd == "ipc" {
-        crate::ipc::serve(backend, &p)?;
+        if pair {
+            #[cfg(unix)]
+            crate::ipc::serve_pair(backend, &p)?;
+            #[cfg(not(unix))]
+            return Err("socket pairs require Unix".into());
+        } else {
+            crate::ipc::serve(backend, &p)?;
+        }
         return Ok(0);
     }
     let file = file.ok_or(HELP)?;

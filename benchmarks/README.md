@@ -53,7 +53,7 @@ The [host checker](../tools/check_release.py) hashes both standalone binaries be
 
 ## Resident IPC from v0.6.0
 
-The release checker compiles [a separate Rust parent](../examples/bench_ipc.rs) with optimization and runs the packaged JIT binary through anonymous pipes. It loads the 42 inputs before launching the child. One request is outstanding at a time. The parent starts its monotonic timer before building the frame, writes and flushes it, reads a full response line, decodes the JSON and checks the backend and fuel before stopping the timer. Source acquisition, spawning the parent and offline oracle comparison are outside the request timer. The first request may overlap child startup. `launch_to_first_us` also counts launching the child from the parent. There is no batching, latency trimming or division of batch time.
+The release checker compiles [a separate Rust parent](../examples/bench_ipc.rs) with optimization and runs the packaged JIT binary through private IPC. It loads the 42 inputs before launching the child. One request is outstanding at a time. The parent starts its monotonic timer before building the frame, writes and flushes it, reads a full response line, decodes the JSON and checks the backend and fuel before stopping the timer. Source acquisition, spawning the parent and offline oracle comparison are outside the request timer. The first request may overlap child startup. `launch_to_first_us` also counts launching the child from the parent. There is no batching, latency trimming or division of batch time.
 
 The checker compares every receipt against host arithmetic, expected faults, phase, fuel and guest memory from the standalone runs. It checks each expected cache hit and miss. The ZIP includes `ipc_samples.json` with raw microseconds in corpus order. The summary under `jit.resident_ipc` contains nearest-rank percentiles for each phase.
 
@@ -74,3 +74,9 @@ python3 tools/check_release.py target/release/neurovm target/lite/release/neurov
 ```
 
 The `bench` command still reports in-process measurements. The independent checker adds the IPC and fresh CLI measurements to its output directory.
+
+## v0.7.0 transport selection
+
+The host checker fixes the primary transport before measurement. macOS uses the Unix socket-pair helper. Linux and Windows use standard pipes. Both Mac runners also measure the pipe client in a separate child on the same binary after the socket-pair run. See `jit.resident_ipc.transport`, `jit.pipe_control` and the separate `pipe_control.json` samples inside each Mac ZIP. The measurements run in sequence, so host load can differ. Each transport uses identical requests, UTF-8 validation, verification, resource accounting, compilation policy, full JSON receipts and client decoding. The launch timer includes setting up the transport. No source, batch or timer adjustment is made for a slow platform.
+
+The Rust parent takes the executable, the transport (`pipes` or `socket_pair`) and 42 paths in case-number order. The host checker supplies these arguments. A worker and client can spend extra CPU polling during bursts on socket pairs. Both switch to blocking reads when idle. A warm result applies to repeated inputs fitting the code cache. The separate unique phase measures forced compilations in the same process.

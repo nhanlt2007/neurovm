@@ -66,7 +66,7 @@ def percentiles(samples, field):
 
 
 def verify(binary,backend,report,files,expected):
-    assert report["backend"]==backend and report["version"]=="0.6.0"
+    assert report["backend"]==backend and report["version"]=="0.7.0"
     assert report["jit_feature"]==(binary==FULL) and not report["debug_assertions"]
     assert report["cases"]==42 and report["warmups_per_case"]==1 and report["repeats_per_case"]==101
     assert [report[k] for k in ("TP","FP","TN","FN","mismatches","static_rejections","runtime_traps")]==[27,0,15,0,0,16,11]
@@ -141,16 +141,17 @@ def verify(binary,backend,report,files,expected):
     return facts
 
 
-def resident(files, facts, expected):
+def resident(files, facts, expected, transport):
     # Use a separate native parent. No Python scheduling or subprocess startup
     # inside each request, no pipelining, no per-request timer in the server.
     with tempfile.TemporaryDirectory() as tmp:
         client = Path(tmp) / ("client.exe" if os.name == "nt" else "client")
         subprocess.run(["rustc", "--edition=2024", "-O", "-Dwarnings",
                         str(ROOT/"examples/bench_ipc.rs"), "-o", str(client)], check=True)
-        output = invoke(client, str(FULL), *map(str,files)).splitlines()
+        output = invoke(client, str(FULL), transport, *map(str,files)).splitlines()
     header = json.loads(output[0])
     assert len(output) == 1 + 112 * 42 and header["backend"] == "jit"
+    assert header["transport"] == transport
     phases = {"initial": [], "warm": [], "unique": []}
     for n,line in enumerate(output[1:]):
         elapsed, raw = line.split(" ",1)
@@ -170,7 +171,7 @@ def resident(files, facts, expected):
         assert (r["result"],r["diagnostic"],r["fuel_used"],r["peak_mem_bytes"]) == facts[index]
         assert 0 <= r["elapsed_us"] <= us + 0.001
         phases[phase].append({"case":index+1, "roundtrip_us":us, "engine_us":r["elapsed_us"]})
-    report = {"launch_to_first_us":header["launch_to_first_ns"]/1000}
+    report = {"transport":transport, "launch_to_first_us":header["launch_to_first_ns"]/1000}
     for phase,rows in phases.items():
         executed=[r for r in rows if expected[r["case"]][0]!=2]
         report[phase] = {"all_us":percentiles(rows,"roundtrip_us"),
@@ -185,7 +186,7 @@ def main():
     files=sorted((ROOT/"tests/payloads").glob("*.nvm"))+sorted((ROOT/"tests/edge_cases_v2").glob("*.nvm"))
     digests={b:sha(b.read_bytes()) for b in [FULL,LITE]}
     for b in digests:
-        assert invoke(b,"--version")=="neurovm 0.6.0"
+        assert invoke(b,"--version")=="neurovm 0.7.0"
     full=bench(FULL)
     lite=bench(LITE)
     assert full["parity_mismatches"]==0
@@ -206,7 +207,12 @@ def main():
                          **{k:percentiles(pooled,k) for k in
                             ("elapsed_us","wall_us","verify_us","compile_us","exec_us")}}
     print("JIT across 10 fresh-process passes",jit["cli_repeated"]["elapsed_us"])
-    jit["resident_ipc"], samples = resident(files,facts,expected)
+    # Fixed before measurement. Never select the faster run.
+    transport = "socket_pair" if sys.platform == "darwin" else "pipes"
+    jit["resident_ipc"], samples = resident(files,facts,expected,transport)
+    control = None
+    if transport == "socket_pair":
+        jit["pipe_control"], control = resident(files,facts,expected,"pipes")
     assert all(sha(b.read_bytes())==v for b,v in digests.items())
     ext=".exe" if os.name=="nt" else ""
     data={"neurovm"+ext:FULL.read_bytes(),"interpreter/neurovm"+ext:LITE.read_bytes(),
@@ -217,8 +223,10 @@ def main():
     (OUT/"eval_report.json").write_text(report,encoding="utf8")
     data["eval_report.json"]=report.encode()
     data["ipc_samples.json"]=samples
+    if control is not None:
+        data["pipe_control.json"]=control
     data["SHA256SUMS"]="".join(f"{sha(v)}  {k}\n" for k,v in data.items()).encode()
-    package=OUT/f"neurovm-v0.6.0-{full['os']}-{full['arch']}.zip"
+    package=OUT/f"neurovm-v0.7.0-{full['os']}-{full['arch']}.zip"
     with zipfile.ZipFile(package,"w") as z:
         for name,value in data.items():
             item=zipfile.ZipInfo(name)

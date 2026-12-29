@@ -4,6 +4,8 @@ pub mod ir;
 #[cfg(feature = "jit")]
 #[allow(unsafe_code)]
 mod jit;
+#[cfg(unix)]
+pub mod transport;
 pub mod vm;
 use std::fmt;
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -119,6 +121,16 @@ impl Engine {
         Ok(code)
     }
     pub fn evaluate(&mut self, src: &str, p: &Policy, execute: bool, inspect: bool) -> Report {
+        self.evaluate_inner(src, p, execute, inspect, None)
+    }
+    fn evaluate_inner(
+        &mut self,
+        src: &str,
+        p: &Policy,
+        execute: bool,
+        inspect: bool,
+        spare: Option<&mut Vec<u64>>,
+    ) -> Report {
         let start = Instant::now();
         let mut trace = inspect.then(String::new);
         let mut stats = vm::Stats::default();
@@ -143,6 +155,11 @@ impl Engine {
                 .cached
                 .as_mut()
                 .ok_or_else(|| Error::new(0, "CompileError", "missing code"))?;
+            // Only lend storage after successful verification and lowering.
+            // Admission, fuel precharge and zeroing still run in Frame::new.
+            if let Some(spare) = spare {
+                code.set_scratch(std::mem::take(spare));
+            }
             let now = Instant::now();
             let result = code.run(p, &mut stats, inspect);
             exec_us = Some(now.elapsed().as_secs_f64() * 1e6);
@@ -195,10 +212,7 @@ impl Resident {
             .iter_mut()
             .find(|e| matches!(&e.cached,Some((key,false,_)) if key == source));
         let engine = hit.unwrap_or(&mut fresh);
-        if let Some((_, _, code)) = &mut engine.cached {
-            code.set_scratch(std::mem::take(&mut self.scratch));
-        }
-        let report = engine.evaluate(source, policy, true, false);
+        let report = engine.evaluate_inner(source, policy, true, false, Some(&mut self.scratch));
         if let Some((_, _, code)) = &mut engine.cached {
             let words = code.take_scratch();
             // All entries share at most one reusable main frame.
