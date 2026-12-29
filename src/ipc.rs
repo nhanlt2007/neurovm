@@ -1,0 +1,113 @@
+//! Private, synchronous stdio. Each request is two little-endian u32s
+//! (source byte length and fuel) followed by exactly that many UTF-8 bytes.
+//! Each response is a single JSON receipt line. Close on framing errors.
+use crate::cli::receipt;
+use neurovm::{Backend, Policy, Resident, frontend::SOURCE_LIMIT};
+use std::io::{self, BufRead, Write};
+
+fn process(
+    mut input: impl BufRead,
+    mut output: impl Write,
+    backend: Backend,
+    host: &Policy,
+) -> io::Result<()> {
+    let mut resident = Resident::new(backend);
+    let mut source = Vec::new();
+    let mut len = [0; 4];
+    let mut fuel = [0; 4];
+    while !input.fill_buf()?.is_empty() {
+        input.read_exact(&mut len)?;
+        input.read_exact(&mut fuel)?;
+        let n = u32::from_le_bytes(len) as usize;
+        let max_fuel = u64::from(u32::from_le_bytes(fuel));
+        if n > SOURCE_LIMIT || max_fuel > host.max_fuel {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "IPC frame exceeds host limits",
+            ));
+        }
+        source.resize(n, 0);
+        input.read_exact(&mut source)?;
+        let src = std::str::from_utf8(&source).map_err(io::Error::other)?;
+        let policy = Policy {
+            max_fuel,
+            ..host.clone()
+        };
+        let r = resident.run(src, &policy);
+        let mut line = receipt(&r);
+        line.push('\n');
+        output.write_all(line.as_bytes())?;
+        output.flush()?;
+    }
+    Ok(())
+}
+pub fn serve(backend: Backend, host: &Policy) -> io::Result<()> {
+    process(io::stdin().lock(), io::stdout().lock(), backend, host)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn frame(bytes: &[u8], fuel: u32) -> Vec<u8> {
+        [
+            &(bytes.len() as u32).to_le_bytes()[..],
+            &fuel.to_le_bytes(),
+            bytes,
+        ]
+        .concat()
+    }
+    #[test]
+    fn framing_is_bounded() {
+        let good = frame(b"return 1;", 50);
+        for bad in [
+            &good[..1],
+            &good[..7],
+            &good[..good.len() - 1],
+            &frame(&[255], 9),
+            &frame(b"return 1;", 100001),
+            &frame(&vec![32; SOURCE_LIMIT + 1], 1),
+        ] {
+            let mut out = vec![];
+            assert!(process(bad, &mut out, Backend::Interpreter, &Policy::default()).is_err());
+            assert!(out.is_empty());
+        }
+    }
+    #[test]
+    fn ordered_and_isolated() -> io::Result<()> {
+        let ok = frame(b"return\n42;", 100);
+        let requests = [
+            ok.clone(),
+            frame(b"return 1/0;", 9),
+            frame(b"return\n42;", 0),
+            frame(b"return cap_call(\"math.sin\",0.0);", 100),
+            ok,
+        ]
+        .concat();
+        let mut out = vec![];
+        let policy = Policy {
+            allow_sin: false,
+            ..Policy::default()
+        };
+        process(
+            io::BufReader::with_capacity(1, &requests[..]),
+            &mut out,
+            Backend::Interpreter,
+            &policy,
+        )?;
+        let lines = std::str::from_utf8(&out)
+            .map_err(io::Error::other)?
+            .lines()
+            .collect::<Vec<_>>();
+        assert_eq!(lines.len(), 5);
+        for (l, expected) in lines.iter().zip([
+            "\"result\":42",
+            "DivisionByZero",
+            "FuelExhausted",
+            "UnauthorizedCapability",
+            "\"result\":42",
+        ]) {
+            assert!(l.contains(expected), "{l}");
+        }
+        assert!(lines[4].contains("\"compile_us\":null"));
+        Ok(())
+    }
+}

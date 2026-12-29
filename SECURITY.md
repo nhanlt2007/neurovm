@@ -31,3 +31,9 @@ Guest accounting excludes the compiler, bytecode, diagnostics, transport, native
 ## Limits of verification
 
 The interval pass loses information at joins, calls and array loads. A verified program may still trap. It can also reject a safe program on an infeasible path. Strict mode recognizes a subset of bounded loops and disallows recursion. A finite bound may exceed the fuel budget. Timing and floating-point behavior can vary by platform, particularly for the standard library sine function. Consult the benchmark only for the included corpus.
+
+## Resident IPC
+
+Launch one `neurovm ipc` child per trust domain with private stdin and stdout pipes. There is no listener, shared socket path, authentication layer or cross-tenant isolation within one child. Anyone with the write end can submit programs, occupy the child or close the session. Apply host deadlines and request limits, and close stdin or terminate the worker when the session ends. Use a trusted absolute executable path.
+
+The host fixes the backend, capability policy, loop policy, depth, memory and maximum instruction budget. A frame may lower its fuel limit. An over-limit or malformed frame terminates the session. Guest faults produce ordinary receipts. The server handles one frame at a time and reparses and verifies the entire source before every execution. Each worker retains up to 32 exact source keys of at most 1,024 bytes and their compiled code, with FIFO eviction. Longer sources bypass retention. There is at most one retained guest scratch buffer of up to 4 MiB across these entries. Frame admission, fuel and initialization checks run again even on hits. Cached source, native images and allocator memory are host resources. Source and scratch memory are not securely erased. Dispose of the process before changing tenants.

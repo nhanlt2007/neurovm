@@ -163,3 +163,57 @@ impl Engine {
 pub fn evaluate(src: &str, p: &Policy, execute: bool, inspect: bool) -> Report {
     Engine::new(Backend::Interpreter).evaluate(src, p, execute, inspect)
 }
+
+/// A bounded, single-tenant code cache. Reuse executable images only,
+/// never an authorization decision, guest result, or initialized frame.
+pub struct Resident {
+    backend: Backend,
+    entries: Vec<Engine>,
+    next: usize,
+    scratch: Vec<u64>,
+}
+
+impl Resident {
+    const SLOTS: usize = 32;
+    const KEY_LIMIT: usize = 1024;
+    pub fn new(backend: Backend) -> Self {
+        Self {
+            backend,
+            entries: Vec::with_capacity(Self::SLOTS),
+            next: 0,
+            scratch: Vec::new(),
+        }
+    }
+
+    pub fn run(&mut self, source: &str, policy: &Policy) -> Report {
+        if source.len() > Self::KEY_LIMIT {
+            return Engine::new(self.backend).evaluate(source, policy, true, false);
+        }
+        let mut fresh = Engine::new(self.backend);
+        let hit = self
+            .entries
+            .iter_mut()
+            .find(|e| matches!(&e.cached,Some((key,false,_)) if key == source));
+        let engine = hit.unwrap_or(&mut fresh);
+        if let Some((_, _, code)) = &mut engine.cached {
+            code.set_scratch(std::mem::take(&mut self.scratch));
+        }
+        let report = engine.evaluate(source, policy, true, false);
+        if let Some((_, _, code)) = &mut engine.cached {
+            let words = code.take_scratch();
+            // All entries share at most one reusable main frame.
+            if words.capacity() >= self.scratch.capacity() && words.capacity() <= 524288 {
+                self.scratch = words;
+            }
+        }
+        if fresh.cached.is_some() {
+            if self.entries.len() < Self::SLOTS {
+                self.entries.push(fresh);
+            } else {
+                self.entries[self.next] = fresh;
+                self.next = (self.next + 1) % Self::SLOTS;
+            }
+        }
+        report
+    }
+}

@@ -66,7 +66,7 @@ def percentiles(samples, field):
 
 
 def verify(binary,backend,report,files,expected):
-    assert report["backend"]==backend and report["version"]=="0.5.0"
+    assert report["backend"]==backend and report["version"]=="0.6.0"
     assert report["jit_feature"]==(binary==FULL) and not report["debug_assertions"]
     assert report["cases"]==42 and report["warmups_per_case"]==1 and report["repeats_per_case"]==101
     assert [report[k] for k in ("TP","FP","TN","FN","mismatches","static_rejections","runtime_traps")]==[27,0,15,0,0,16,11]
@@ -141,11 +141,51 @@ def verify(binary,backend,report,files,expected):
     return facts
 
 
+def resident(files, facts, expected):
+    # Use a separate native parent. No Python scheduling or subprocess startup
+    # inside each request, no pipelining, no per-request timer in the server.
+    with tempfile.TemporaryDirectory() as tmp:
+        client = Path(tmp) / ("client.exe" if os.name == "nt" else "client")
+        subprocess.run(["rustc", "--edition=2024", "-O", "-Dwarnings",
+                        str(ROOT/"examples/bench_ipc.rs"), "-o", str(client)], check=True)
+        output = invoke(client, str(FULL), *map(str,files)).splitlines()
+    header = json.loads(output[0])
+    assert len(output) == 1 + 112 * 42 and header["backend"] == "jit"
+    phases = {"initial": [], "warm": [], "unique": []}
+    for n,line in enumerate(output[1:]):
+        elapsed, raw = line.split(" ",1)
+        us = int(elapsed) / 1000
+        r = json.loads(raw)
+        cycle, index = divmod(n,42)
+        phase = "initial" if cycle == 0 else "warm" if cycle <= 101 else "unique"
+        code,value = expected[index+1]
+        assert r["backend"] == "jit"
+        assert r["status"] == {0:"executed",2:"rejected",3:"trapped"}[code]
+        assert (r["exec_us"] is None) == (code == 2)
+        assert (r["compile_us"] is None) == (code == 2 or phase == "warm")
+        if code:
+            assert r["diagnostic"]["reason"] == value
+        else:
+            assert type(r["result"]) is type(value) and r["result"] == value
+        assert (r["result"],r["diagnostic"],r["fuel_used"],r["peak_mem_bytes"]) == facts[index]
+        assert 0 <= r["elapsed_us"] <= us + 0.001
+        phases[phase].append({"case":index+1, "roundtrip_us":us, "engine_us":r["elapsed_us"]})
+    report = {"launch_to_first_us":header["launch_to_first_ns"]/1000}
+    for phase,rows in phases.items():
+        executed=[r for r in rows if expected[r["case"]][0]!=2]
+        report[phase] = {"all_us":percentiles(rows,"roundtrip_us"),
+                         "executed_us":percentiles(executed,"roundtrip_us"),
+                         "engine_us":percentiles(executed,"engine_us")}
+        print("IPC",phase,report[phase])
+    assert report["launch_to_first_us"] >= phases["initial"][0]["roundtrip_us"]
+    return report, json.dumps(phases,separators=(",",":")).encode()
+
+
 def main():
     files=sorted((ROOT/"tests/payloads").glob("*.nvm"))+sorted((ROOT/"tests/edge_cases_v2").glob("*.nvm"))
     digests={b:sha(b.read_bytes()) for b in [FULL,LITE]}
     for b in digests:
-        assert invoke(b,"--version")=="neurovm 0.5.0"
+        assert invoke(b,"--version")=="neurovm 0.6.0"
     full=bench(FULL)
     lite=bench(LITE)
     assert full["parity_mismatches"]==0
@@ -166,6 +206,7 @@ def main():
                          **{k:percentiles(pooled,k) for k in
                             ("elapsed_us","wall_us","verify_us","compile_us","exec_us")}}
     print("JIT across 10 fresh-process passes",jit["cli_repeated"]["elapsed_us"])
+    jit["resident_ipc"], samples = resident(files,facts,expected)
     assert all(sha(b.read_bytes())==v for b,v in digests.items())
     ext=".exe" if os.name=="nt" else ""
     data={"neurovm"+ext:FULL.read_bytes(),"interpreter/neurovm"+ext:LITE.read_bytes(),
@@ -175,8 +216,9 @@ def main():
     report=json.dumps(full,indent=2,ensure_ascii=True)+"\n"
     (OUT/"eval_report.json").write_text(report,encoding="utf8")
     data["eval_report.json"]=report.encode()
+    data["ipc_samples.json"]=samples
     data["SHA256SUMS"]="".join(f"{sha(v)}  {k}\n" for k,v in data.items()).encode()
-    package=OUT/f"neurovm-v0.5.0-{full['os']}-{full['arch']}.zip"
+    package=OUT/f"neurovm-v0.6.0-{full['os']}-{full['arch']}.zip"
     with zipfile.ZipFile(package,"w") as z:
         for name,value in data.items():
             item=zipfile.ZipInfo(name)

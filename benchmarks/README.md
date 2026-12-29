@@ -50,3 +50,27 @@ python3 tools/check_release.py target/release/neurovm target/lite/release/neurov
 ```
 
 The [host checker](../tools/check_release.py) hashes both standalone binaries before and after running their embedded benchmarks. It separately launches all 42 files via the CLI in three configurations and checks exit codes, result types, expected values, trap phases, resource counters and cross-backend agreement. The release report includes `standalone_interpreter` and binary SHA-256 hashes. Archive checksums cover the ZIP files, and each ZIP contains its own file checksums. The checker uses separate expected outcomes. Both engines still share the frontend, verifier and parts of the runtime.
+
+## Resident IPC from v0.6.0
+
+The release checker compiles [a separate Rust parent](../examples/bench_ipc.rs) with optimization and runs the packaged JIT binary through anonymous pipes. It loads the 42 inputs before launching the child. One request is outstanding at a time. The parent starts its monotonic timer before building the frame, writes and flushes it, reads a full response line, decodes the JSON and checks the backend and fuel before stopping the timer. Source acquisition, spawning the parent and offline oracle comparison are outside the request timer. The first request may overlap child startup. `launch_to_first_us` also counts launching the child from the parent. There is no batching, latency trimming or division of batch time.
+
+The checker compares every receipt against host arithmetic, expected faults, phase, fuel and guest memory from the standalone runs. It checks each expected cache hit and miss. The ZIP includes `ipc_samples.json` with raw microseconds in corpus order. The summary under `jit.resident_ipc` contains nearest-rank percentiles for each phase.
+
+| Phase | Passes | All requests | Reached execution | Meaning |
+| --- | ---: | ---: | ---: | --- |
+| initial | 1 | 42 | 26 | Empty cache, including the first request |
+| warm | 101 | 4,242 | 2,626 | Repeat the entire mixed corpus with one worker |
+| unique | 10 | 420 | 260 | Append a different amount of trailing whitespace per pass to require compilation on every executable input |
+
+Use `executed_us` for the JIT round-trip goal. It includes 15 successes and 11 runtime traps per pass. `all_us` also includes 16 static rejections. `engine_us` is the server's internal timer on executable inputs. Each phase has its own distribution. A cache hit skips lowering and native compilation only. These inputs fit the worker cache. Performance of different source mixes and scheduling loads can vary.
+
+Reproduce the release checks from the repository root with Rust and Python 3 installed. On Windows add `.exe` to both binary paths.
+
+```sh
+cargo build --release --locked
+cargo build --release --locked --no-default-features --target-dir target/lite
+python3 tools/check_release.py target/release/neurovm target/lite/release/neurovm target/distribution
+```
+
+The `bench` command still reports in-process measurements. The independent checker adds the IPC and fresh CLI measurements to its output directory.

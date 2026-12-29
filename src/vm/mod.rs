@@ -138,6 +138,13 @@ pub struct Executable {
     native: Option<crate::jit::Native>,
 }
 impl Executable {
+    pub(crate) fn take_scratch(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.scratch)
+    }
+    pub(crate) fn set_scratch(&mut self, mut words: Vec<u64>) {
+        words.clear();
+        self.scratch = words;
+    }
     pub(crate) fn lower(p: &Program) -> Self {
         Self {
             chunks: p.functions.iter().map(Chunk::from).collect(),

@@ -1,5 +1,6 @@
 mod bench;
 mod cli;
+mod ipc;
 mod json;
 mod mcp;
 use std::{io::Write, process::ExitCode};

@@ -60,6 +60,7 @@ const HELP: &str = "neurovm verify|run|inspect FILE [--fuel N] [--mem-kb N] [--m
     [--backend interpreter|jit|cranelift] [--strict-bounded-loops] [--deny-sin] [--trace] [--json]
 neurovm bench [--backend interpreter|jit|cranelift]
 neurovm mcp
+neurovm ipc [--backend interpreter|jit|cranelift] [--fuel N] [--strict-bounded-loops] [--deny-sin]
 Use - to read source from stdin. Receipts go to stdout, traces to stderr.";
 pub fn dispatch() -> Result<u8> {
     let mut args = env::args_os()
@@ -91,7 +92,7 @@ pub fn dispatch() -> Result<u8> {
             mcp::serve()?;
             return Ok(0);
         }
-        "verify" | "run" | "inspect" => {}
+        "verify" | "run" | "inspect" | "ipc" => {}
         _ => return Err(HELP.into()),
     }
     let mut backend = Backend::Interpreter;
@@ -99,6 +100,14 @@ pub fn dispatch() -> Result<u8> {
     let mut trace = cmd == "inspect";
     let mut file = None;
     while let Some(a) = args.next() {
+        if cmd == "ipc"
+            && !matches!(
+                a.as_str(),
+                "--backend" | "--fuel" | "--deny-sin" | "--strict-bounded-loops"
+            )
+        {
+            return Err(HELP.into());
+        }
         let mut next = || args.next().ok_or("missing option value");
         match a.as_str() {
             "--trace" => trace = true,
@@ -118,6 +127,10 @@ pub fn dispatch() -> Result<u8> {
             _ if file.is_none() && (!a.starts_with('-') || a == "-") => file = Some(a),
             _ => return Err(HELP.into()),
         }
+    }
+    if cmd == "ipc" {
+        crate::ipc::serve(backend, &p)?;
+        return Ok(0);
     }
     let file = file.ok_or(HELP)?;
     let reader: Box<dyn Read> = if file == "-" {
