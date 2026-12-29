@@ -1,0 +1,10 @@
+let a = array(16);
+for i in 0..16 { a[i] = i * 2; }
+let lo = 0;
+let hi = 16;
+while lo < hi {
+    let mid = (lo + hi) / 2;
+    if a[mid] == 14 { return mid; }
+    if a[mid] < 14 { lo = mid + 1; } else { hi = mid; }
+}
+return -1;

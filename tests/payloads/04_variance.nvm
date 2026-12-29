@@ -1,0 +1,4 @@
+fn square(x: f64) -> f64 { return x * x; }
+let mean = (1.0 + 2.0 + 3.0 + 4.0) / 4.0;
+return (square(1.0 - mean) + square(2.0 - mean)
+      + square(3.0 - mean) + square(4.0 - mean)) / 4.0;

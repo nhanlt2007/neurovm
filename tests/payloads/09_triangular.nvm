@@ -1,0 +1,3 @@
+let total: i64 = 0;
+for i in 1..101 { total = total + i; }
+return total;

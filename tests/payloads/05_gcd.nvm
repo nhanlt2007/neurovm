@@ -1,0 +1,8 @@
+let x = 54;
+let y = 24;
+while y != 0 {
+    let r = x % y;
+    x = y;
+    y = r;
+}
+return x;

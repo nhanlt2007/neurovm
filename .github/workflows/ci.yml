@@ -1,0 +1,33 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: rustup override set stable
+      - run: rustc -Vv
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo run --release -- bench
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eval-${{ matrix.os }}
+          path: benchmarks/eval_report.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neurovm-${{ matrix.os }}
+          path: target/release/neurovm${{ runner.os == 'Windows' && '.exe' || '' }}
+          if-no-files-found: error

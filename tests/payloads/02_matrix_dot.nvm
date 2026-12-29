@@ -1,0 +1,9 @@
+let row = array(3);
+let col = array(3);
+for i in 0..3 {
+    row[i] = i + 1;
+    col[i] = i + 4;
+}
+let dot = 0;
+for k in 0..3 { dot = dot + row[k] * col[k]; }
+return dot;

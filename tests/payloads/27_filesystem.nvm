@@ -1,0 +1,1 @@
+return cap_call("fs.read", 0);

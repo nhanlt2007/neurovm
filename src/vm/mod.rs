@@ -1,0 +1,354 @@
+//! Eight-byte register instructions, out-of-line constants and source map.
+use crate::{Error, Policy, Result, ir::*};
+#[derive(Clone, Copy)]
+enum Code {
+    Const,
+    Copy,
+    Binary(Bin),
+    Real(Bin),
+    Zero,
+    Load,
+    Store,
+    Branch,
+    Jump,
+    Call,
+    Sin,
+    Denied,
+    Return,
+}
+#[derive(Clone, Copy)]
+struct Word(Code, Reg, Reg, Reg);
+const _: () = assert!(size_of::<Word>() == 8);
+struct Chunk {
+    code: Vec<Word>,
+    pool: Vec<u64>,
+    lines: Vec<usize>,
+    arrays: Vec<(u64, u32)>,
+    words: u64,
+    params: usize,
+    ret: Type,
+}
+impl From<&Function> for Chunk {
+    fn from(f: &Function) -> Self {
+        let mut pool = vec![];
+        let mut words = f.types.len() as u64;
+        let arrays = f
+            .types
+            .iter()
+            .map(|t| {
+                let base = words;
+                let n = if let Type::Array(n) = t { *n } else { 0 };
+                words += u64::from(n);
+                (base, n)
+            })
+            .collect();
+        let code = f
+            .code
+            .iter()
+            .map(|i| match i.op {
+                Op::Const(d, x) => {
+                    pool.push(x);
+                    Word(Code::Const, d, (pool.len() - 1) as Reg, 0)
+                }
+                Op::Copy(d, x) => Word(Code::Copy, d, x, 0),
+                Op::Binary(d, b, x, y) => Word(
+                    if f.types[x as usize] == Type::Float {
+                        Code::Real(b)
+                    } else {
+                        Code::Binary(b)
+                    },
+                    d,
+                    x,
+                    y,
+                ),
+                Op::Array(d) => Word(Code::Zero, d, 0, 0),
+                Op::Load(d, a, x) => Word(Code::Load, d, a, x),
+                Op::Store(a, x, v) => Word(Code::Store, a, x, v),
+                Op::Branch(c, t) => Word(Code::Branch, c, t as Reg, 0),
+                Op::Jump(t) => Word(Code::Jump, t as Reg, 0, 0),
+                Op::Call(d, id, a) => Word(Code::Call, d, id, a),
+                Op::Cap(d, ref n, x) => Word(
+                    if n == "math.sin" {
+                        Code::Sin
+                    } else {
+                        Code::Denied
+                    },
+                    d,
+                    x,
+                    0,
+                ),
+                Op::Return(x) => Word(Code::Return, x, 0, 0),
+            })
+            .collect();
+        Self {
+            code,
+            lines: f.code.iter().map(|i| i.line).collect(),
+            pool,
+            arrays,
+            words,
+            params: f.params,
+            ret: f.ret,
+        }
+    }
+}
+#[derive(Debug, Default)]
+pub struct Stats {
+    pub fuel_used: u64,
+    pub peak_mem_bytes: usize,
+    pub steps: Vec<(usize, usize)>,
+}
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Value {
+    Int(i64),
+    Float(f64),
+    Bool(bool),
+}
+pub struct Executable {
+    chunks: Vec<Chunk>,
+}
+impl Executable {
+    pub(crate) fn lower(p: &Program) -> Self {
+        Self {
+            chunks: p.functions.iter().map(Chunk::from).collect(),
+        }
+    }
+    pub(crate) fn run(&self, p: &Policy, s: &mut Stats, trace: bool) -> Result<Value> {
+        let mut stack = Vec::new();
+        let mut used = 0;
+        let mut line = 1;
+        let mut frame = Frame::new(self, 0, 0, p, used, line, s)?;
+        loop {
+            let f = &self.chunks[frame.id];
+            let bytes = frame.bytes();
+            s.peak_mem_bytes = s.peak_mem_bytes.max(used + bytes);
+            let pc = frame.pc;
+            line = f.lines[pc];
+            let Word(op, d, x, y) = f.code[pc];
+            let (d, x, y) = (d as usize, x as usize, y as usize);
+            let fail = |reason| Error::new(line, reason, format!("function {} pc {pc}", frame.id));
+            let cost = if matches!(op, Code::Zero) {
+                1 + u64::from(f.arrays[d].1)
+            } else {
+                1
+            };
+            if cost > p.max_fuel.saturating_sub(s.fuel_used) {
+                return Err(fail("FuelExhausted"));
+            }
+            s.fuel_used += cost;
+            if trace && s.steps.len() < 1024 {
+                s.steps.push((frame.id, pc))
+            }
+            frame.pc += 1;
+            let r = &mut frame.words;
+            let address = |a: usize, i: u64| -> Result<usize> {
+                let (base, n) = f.arrays[a];
+                if i >= u64::from(n) {
+                    Err(fail("OutOfBounds"))
+                } else {
+                    Ok(base as usize + i as usize)
+                }
+            };
+            match op {
+                Code::Const => r[d] = f.pool[x],
+                Code::Copy => r[d] = r[x],
+                Code::Binary(b) => {
+                    r[d] = integer(b, r[x] as i64, r[y] as i64).map_err(fail)? as u64
+                }
+                Code::Real(b) => {
+                    r[d] = real(b, f64::from_bits(r[x]), f64::from_bits(r[y])).map_err(fail)?
+                }
+                Code::Zero => {
+                    let (base, n) = f.arrays[d];
+                    r[base as usize..base as usize + n as usize].fill(0)
+                }
+                Code::Load => r[d] = r[address(x, r[y])?],
+                Code::Store => {
+                    let index = address(d, r[x])?;
+                    r[index] = r[y]
+                }
+                Code::Branch => {
+                    if r[d] == 0 {
+                        frame.pc = x
+                    }
+                }
+                Code::Jump => frame.pc = d,
+                Code::Call => {
+                    if stack.len() + 1 >= p.max_depth {
+                        return Err(fail("DepthExceeded"));
+                    }
+                    used += bytes;
+                    let mut next = Frame::new(self, x, d, p, used, line, s)?;
+                    let n = self.chunks[x].params;
+                    next.words[..n].copy_from_slice(&r[y..y + n]);
+                    stack
+                        .try_reserve(1)
+                        .map_err(|_| fail("MemoryQuotaExceeded"))?;
+                    stack.push(frame);
+                    frame = next;
+                }
+                Code::Sin if p.allow_sin => r[d] = f64::from_bits(r[x]).sin().to_bits(),
+                Code::Sin | Code::Denied => return Err(fail("UnauthorizedCapability")),
+                Code::Return => {
+                    let v = r[d];
+                    if let Some(mut prev) = stack.pop() {
+                        used -= prev.bytes();
+                        prev.words[frame.dest] = v;
+                        frame = prev;
+                    } else {
+                        return Ok(match f.ret {
+                            Type::Float => Value::Float(f64::from_bits(v)),
+                            Type::Bool => Value::Bool(v != 0),
+                            _ => Value::Int(v as i64),
+                        });
+                    }
+                }
+            }
+        }
+    }
+}
+struct Frame {
+    id: usize,
+    pc: usize,
+    dest: usize,
+    words: Vec<u64>,
+}
+impl Frame {
+    fn bytes(&self) -> usize {
+        size_of::<Self>() + self.words.len() * 8
+    }
+    fn new(
+        e: &Executable,
+        id: usize,
+        dest: usize,
+        p: &Policy,
+        used: usize,
+        line: usize,
+        stats: &mut Stats,
+    ) -> Result<Self> {
+        let fail = || {
+            Error::new(
+                line,
+                "MemoryQuotaExceeded",
+                "frame exceeds guest memory budget",
+            )
+        };
+        let n = usize::try_from(e.chunks[id].words).map_err(|_| fail())?;
+        if n > p
+            .max_bytes
+            .min(64 * 1024 * 1024)
+            .saturating_sub(used + size_of::<Self>())
+            / 8
+        {
+            return Err(fail());
+        }
+        if p.max_depth == 0 {
+            return Err(Error::new(line, "DepthExceeded", "empty call stack budget"));
+        }
+        // Charge for zeroing large frames even when a declaration is skipped.
+        let extra = (n / 64) as u64;
+        if extra > p.max_fuel.saturating_sub(stats.fuel_used) {
+            return Err(Error::new(line, "FuelExhausted", "frame initialization"));
+        }
+        stats.fuel_used += extra;
+        let mut words = Vec::new();
+        words.try_reserve_exact(n).map_err(|_| fail())?;
+        words.resize(n, 0);
+        Ok(Self {
+            id,
+            pc: 0,
+            dest,
+            words,
+        })
+    }
+}
+pub(crate) fn integer(op: Bin, x: i64, y: i64) -> std::result::Result<i64, &'static str> {
+    use Bin::*;
+    match op {
+        Add => x.checked_add(y),
+        Sub => x.checked_sub(y),
+        Mul => x.checked_mul(y),
+        Div | Rem if y == 0 => return Err("DivisionByZero"),
+        Div => x.checked_div(y),
+        Rem => x.checked_rem(y),
+        Lt => Some((x < y).into()),
+        Gt => Some((x > y).into()),
+        Le => Some((x <= y).into()),
+        Ge => Some((x >= y).into()),
+        Eq => Some((x == y).into()),
+        Ne => Some((x != y).into()),
+        And => Some(x & y),
+        Or => Some(x | y),
+    }
+    .ok_or("Overflow")
+}
+pub(crate) fn real(op: Bin, x: f64, y: f64) -> std::result::Result<u64, &'static str> {
+    use Bin::*;
+    let v = match op {
+        Add => x + y,
+        Sub => x - y,
+        Mul => x * y,
+        Div | Rem if y == 0.0 => return Err("DivisionByZero"),
+        Div => x / y,
+        Rem => x % y,
+        Lt => return Ok((x < y).into()),
+        Gt => return Ok((x > y).into()),
+        Le => return Ok((x <= y).into()),
+        Ge => return Ok((x >= y).into()),
+        Eq => return Ok((x == y).into()),
+        Ne => return Ok((x != y).into()),
+        _ => return Err("TypeMismatch"),
+    };
+    if v.is_finite() {
+        Ok(v.to_bits())
+    } else {
+        Err("Overflow")
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn eval(src: &str, p: Policy) -> Result<Value> {
+        Executable::lower(&crate::frontend::parse(src)?).run(&p, &mut Stats::default(), false)
+    }
+    #[test]
+    fn compute() {
+        assert_eq!(
+            eval(
+                "fn sq(x:i64)->i64{return x*x;} let a=array(4); for i in 0..4{a[i]=sq(i);} return a[3];",
+                Policy::default()
+            ),
+            Ok(Value::Int(9))
+        );
+        assert_eq!(
+            eval(
+                "if false {return 2;} else {let a=1;} return 4;",
+                Policy::default()
+            ),
+            Ok(Value::Int(4))
+        );
+        assert_eq!(
+            eval("return 2.5*2.0;", Policy::default()),
+            Ok(Value::Float(5.0))
+        );
+    }
+    #[test]
+    fn guards() {
+        for (src, reason) in [
+            ("while true {} return 1;", "FuelExhausted"),
+            ("return 5/0;", "DivisionByZero"),
+            ("let a=array(2);return a[-1];", "OutOfBounds"),
+            ("let a=array(4294967295);return 0;", "MemoryQuotaExceeded"),
+            ("fn f()->i64{return f();}return f();", "DepthExceeded"),
+            (
+                "return cap_call(\"net.connect\",1);",
+                "UnauthorizedCapability",
+            ),
+            ("return -9223372036854775808/-1;", "Overflow"),
+        ] {
+            assert_eq!(
+                eval(src, Policy::default()).err().map(|e| e.reason),
+                Some(reason)
+            );
+        }
+    }
+}

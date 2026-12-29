@@ -1,0 +1,22 @@
+# Security policy
+
+Review the current main branch before reporting a problem. If private vulnerability reporting is available, use the repository Security tab. Otherwise open an issue requesting a private contact channel and omit sensitive details. Include the commit, OS, Rust version, limits, expected behavior and smallest reproducer privately. Remove credentials and personal data.
+
+## Trust boundary
+
+Only NeuroVM source enters the guest. The CLI reads the host-selected file or stdin. The MCP tools accept inline source and use a fixed host policy. No guest instruction opens files, starts a process, connects to a network, imports native code or changes policy. The only supported capability is math.sin. The VM checks authorization again at dispatch.
+
+The parser builds structured control flow and unique, typed temporary registers. Bytecode is internal. Do not deserialize arbitrary words into the interpreter. Register and jump validity rely on compiler invariants. The crate forbids unsafe Rust. No independent security audit has been performed.
+
+## Resource accounting
+
+- Default limits are 100,000 fuel units, 64 active frames including main and 4 MiB of live guest storage. Guest storage counts frame headers, registers and every local array slot for each active frame. Arrays in conditional blocks reserve space on entry too. Admission checks the aggregate quota before allocation. The implementation ceiling is 64 MiB.
+- One instruction costs one unit. Clearing an array also costs its length. Entering a frame costs one additional unit per full 64 words. Failed precharges leave the remaining fuel unused. The clock never determines execution.
+- Source is limited to 65,536 ASCII bytes, 40 nested expression/block levels, 128 functions including main and 1,024 registers per function. Analysis permits one million instruction-register pairs per function and 12 million register visits per evaluation. Trace output has a separate size guard and records up to 1,024 executed steps.
+- The MCP server processes one request at a time. Lines are limited to 256 KiB including the delimiter. JSON nesting is limited to 32. Host clients should enforce rate limits and wall-clock deadlines.
+
+Guest accounting excludes the compiler, bytecode, diagnostics, transport, native stack and allocator overhead. Host memory exhaustion can still terminate the process. For untrusted tenants use separate, low-privilege processes with OS-level resource limits. Keep the MCP server on private stdio. Never interpolate guest input into a shell.
+
+## Limits of verification
+
+The interval pass loses information at joins, calls and array loads. A verified program may still trap. It can also reject a safe program on an infeasible path. Strict mode recognizes a subset of bounded loops and disallows recursion. A finite bound may exceed the fuel budget. Timing and floating-point behavior can vary by platform, particularly for the standard library sine function. Consult the benchmark only for the included corpus.
