@@ -1,0 +1,12 @@
+fn sum(n: i64) -> i64 {
+    let arr = array(4);
+    let total = 0;
+    if n <= 4 {
+        for i in 0..n {
+            arr[i] = i + 1;
+            total = total + arr[i];
+        }
+    }
+    return total;
+}
+return sum(4);

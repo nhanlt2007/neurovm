@@ -1,5 +1,5 @@
 use crate::{json::quote, mcp};
-use neurovm::{Policy, Report, evaluate, vm::Value};
+use neurovm::{Backend, Engine, Policy, Report, vm::Value};
 use std::{
     env,
     error::Error,
@@ -45,7 +45,9 @@ pub fn receipt(r: &Report) -> String {
         }
     };
     format!(
-        r#"{{"status":"{status}","result":{result},"diagnostic":{diag},"fuel_used":{},"peak_mem_bytes":{},"verify_us":{:.3},"exec_us":{},"elapsed_us":{:.3},"elapsed_ms":{:.6}}}"#,
+        r#"{{"backend":"{}","compile_us":{},"status":"{status}","result":{result},"diagnostic":{diag},"fuel_used":{},"peak_mem_bytes":{},"verify_us":{:.3},"exec_us":{},"elapsed_us":{:.3},"elapsed_ms":{:.6}}}"#,
+        r.backend.name(),
+        number(r.compile_us),
         r.stats.fuel_used,
         r.stats.peak_mem_bytes,
         r.verify_us,
@@ -55,8 +57,8 @@ pub fn receipt(r: &Report) -> String {
     )
 }
 const HELP: &str = "neurovm verify|run|inspect FILE [--fuel N] [--mem-kb N] [--max-depth N]
-    [--strict-bounded-loops] [--deny-sin] [--trace] [--json]
-neurovm bench
+    [--backend interpreter|jit] [--strict-bounded-loops] [--deny-sin] [--trace] [--json]
+neurovm bench [--backend interpreter|jit]
 neurovm mcp
 Use - to read source from stdin. Receipts go to stdout, traces to stderr.";
 pub fn dispatch() -> Result<u8> {
@@ -75,7 +77,16 @@ pub fn dispatch() -> Result<u8> {
             writeln!(io::stdout(), "neurovm {}", env!("CARGO_PKG_VERSION"))?;
             return Ok(0);
         }
-        "bench" if args.len() == 0 => return Ok(crate::bench::run()?),
+        "bench" => {
+            let selected = match args.next().as_deref() {
+                None => None,
+                Some("--backend") if args.len() == 1 => {
+                    Some(Backend::parse(&args.next().ok_or(HELP)?)?)
+                }
+                _ => return Err(HELP.into()),
+            };
+            return Ok(crate::bench::run(selected)?);
+        }
         "mcp" if args.len() == 0 => {
             mcp::serve()?;
             return Ok(0);
@@ -83,6 +94,7 @@ pub fn dispatch() -> Result<u8> {
         "verify" | "run" | "inspect" => {}
         _ => return Err(HELP.into()),
     }
+    let mut backend = Backend::Interpreter;
     let mut p = Policy::default();
     let mut trace = cmd == "inspect";
     let mut file = None;
@@ -93,6 +105,7 @@ pub fn dispatch() -> Result<u8> {
             "--json" => {}
             "--strict-bounded-loops" => p.strict = true,
             "--deny-sin" => p.allow_sin = false,
+            "--backend" => backend = Backend::parse(&next()?)?,
             "--fuel" => p.max_fuel = next()?.parse()?,
             "--max-depth" => p.max_depth = next()?.parse()?,
             "--mem-kb" => {
@@ -116,7 +129,7 @@ pub fn dispatch() -> Result<u8> {
     reader
         .take(neurovm::frontend::SOURCE_LIMIT as u64 + 1)
         .read_to_string(&mut src)?;
-    let r = evaluate(&src, &p, cmd != "verify", trace);
+    let r = Engine::new(backend).evaluate(&src, &p, cmd != "verify", trace);
     if let Some(log) = &r.trace {
         writeln!(
             io::stderr(),

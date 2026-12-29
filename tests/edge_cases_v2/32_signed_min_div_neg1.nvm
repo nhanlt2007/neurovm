@@ -1,0 +1,5 @@
+fn boundary(x: i64, remainder: bool) -> i64 {
+    if remainder { return x % -1; }
+    return x / -1;
+}
+return boundary(-9223372036854775808, false);

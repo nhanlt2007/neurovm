@@ -1,0 +1,7 @@
+// One row by one column, 2,048 terms.
+let a = array(2048);
+let b = array(2048);
+for i in 0..2048 { a[i] = i; b[i] = 2048 - i; }
+let sum = 0;
+for k in 0..2048 { sum = sum + a[k] * b[k]; }
+return sum;

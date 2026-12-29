@@ -1,0 +1,10 @@
+let composite = array(512);
+let count = 0;
+for i in 2..512 {
+    if composite[i] == 0 {
+        count = count + 1;
+        let j = i * i;
+        while j < 512 { composite[j] = 1; j = j + i; }
+    }
+}
+return count;

@@ -1,4 +1,5 @@
 //! Forward fixed point over reachable instruction PCs. Widen only back edges.
+mod dbm;
 mod interval;
 mod structure;
 use crate::{Error, Policy, Result, ir::*};
@@ -223,6 +224,7 @@ fn analyze(
             }
         }
     }
+    dbm::check(f, &states, trace, budget)?;
     const TRUNCATED: &str = "[trace truncated]\n";
     let mut tracing = trace.as_ref().is_some_and(|s| !s.ends_with(TRUNCATED));
     for (pc, (i, state)) in f.code.iter().zip(states).enumerate() {

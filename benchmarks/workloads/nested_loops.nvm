@@ -1,0 +1,5 @@
+let sum = 0;
+for i in 0..100 {
+    for j in 0..100 { sum = sum + i * j; }
+}
+return sum;

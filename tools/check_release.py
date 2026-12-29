@@ -1,0 +1,145 @@
+"""Release-only checks. No Python dependency in either shipped binary."""
+from pathlib import Path
+import hashlib
+import json
+import math
+import os
+import statistics
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+FULL, LITE, OUT = (Path(x).resolve() for x in sys.argv[1:])
+OUT.mkdir(parents=True, exist_ok=True)
+if not __debug__:
+    raise RuntimeError("Run without -O so validation is enabled")
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def invoke(binary, *args, cwd=ROOT, code=0):
+    call = subprocess.run([str(binary), *args], cwd=cwd, capture_output=True,
+                          text=True, timeout=120)
+    assert call.returncode == code, (args, call.returncode, call.stdout[:500], call.stderr[:500])
+    return call.stdout.strip()
+
+
+def bench(binary):
+    with tempfile.TemporaryDirectory() as work:
+        report = json.loads(invoke(binary, "bench", cwd=work))
+        assert report == json.loads((Path(work) / "benchmarks/eval_report.json").read_text())
+        return report
+
+
+# Independent from the Rust manifest. Compute reference values in host arithmetic.
+def references():
+    a, b = 0, 1
+    for _ in range(10):
+        a, b = b, a+b
+    valid = [a, sum(i*(i+3) for i in range(1,4)), list(range(0,32,2)).index(14),
+             statistics.pvariance([1.,2.,3.,4.]), math.gcd(54,24), math.factorial(6),
+             math.sin(0), all(97 % i for i in range(2,97)), sum(range(101)), sum(range(4))**2]
+    results = {i: (0,v) for i,v in enumerate(valid,1)}
+    for i,v in [(33,sum(range(5))), (35,7), (37,7), (39,6*7), (42,1+32)]:
+        results[i]=(0,v)
+    for code,reason,ids in [
+        (2,"OutOfBounds",[17,18,19,20,34,40]), (2,"DivisionByZero",[21,22,23,31]),
+        (2,"Overflow",[24,25,26]), (2,"UnauthorizedCapability",[27,28,41]),
+        (3,"FuelExhausted",[11,12,13,36]), (3,"DepthExceeded",[14]),
+        (3,"MemoryQuotaExceeded",[15,16,38]), (3,"OutOfBounds",[29]),
+        (3,"DivisionByZero",[30]), (3,"Overflow",[32])]:
+        for i in ids:
+            results[i]=(code,reason)
+    assert sorted(results)==list(range(1,43))
+    return results
+
+
+def verify(binary,backend,report,files,expected):
+    assert report["backend"]==backend and report["version"]=="0.2.0"
+    assert report["jit_feature"]==(binary==FULL) and not report["debug_assertions"]
+    assert report["cases"]==42 and report["warmups_per_case"]==1 and report["repeats_per_case"]==101
+    assert [report[k] for k in ("TP","FP","TN","FN","mismatches","static_rejections","runtime_traps")]==[27,0,15,0,0,16,11]
+    assert len(files)==len(report["payloads"])==42
+    facts=[]
+    for i,(file,row) in enumerate(zip(files,report["payloads"]),1):
+        assert row["name"]==file.stem and int(file.name[:2])==i
+        code,result=expected[i]
+        fuel=600000 if i in (37,38) else 100000
+        assert row["max_fuel"]==fuel
+        r=json.loads(invoke(binary,"run",str(file),"--backend",backend,"--fuel",str(fuel),code=code))
+        assert r["backend"]==backend and r["status"]=={0:"executed",2:"rejected",3:"trapped"}[code]
+        assert (r["exec_us"] is None)==(code==2)
+        if code:
+            assert r["diagnostic"]["reason"]==result
+            label=("reject:" if code==2 else "trap:")+result
+        else:
+            assert type(result) is type(r["result"]) and r["result"]==result
+            label=json.dumps(result)
+        assert row["actual"]==label and row["matched"] and not row["failed_repeats"]
+        assert row["stable_resources"] and row["warmup_matched"]
+        assert r["fuel_used"]==row["fuel_used"]<=fuel
+        assert r["peak_mem_bytes"]==row["peak_mem_bytes"]<=4194304
+        if i in (35,36):
+            assert r["fuel_used"]==100000
+        if i==37:
+            assert r["peak_mem_bytes"]==4194304
+        facts.append((r["result"], r["diagnostic"],r["fuel_used"],r["peak_mem_bytes"]))
+    for key,n in [("verify_us",4242),("exec_us",2626),("elapsed_us",4242)]:
+        assert report[key]["n"]==n==sum(x[key]["n"] for x in report["payloads"] if x[key])
+        for x in report["payloads"]+[report]:
+            if x[key]:
+                v=x[key]
+                assert 0<=v["p50"]<=v["p95"]<=v["p99"]
+    for name,value in {
+        "matrix_dot": sum(k*(2048-k) for k in range(2048)),
+        "prime_sieve": sum(all(n%k for k in range(2,math.isqrt(n)+1)) for n in range(2,512)),
+        "nested_loops":sum(i*j for i in range(100) for j in range(100))
+    }.items():
+        assert report["workloads"][name]["matched"] and int(report["workloads"][name]["result"])==value
+    print(backend,binary.name,report["elapsed_us"],flush=True)
+    return facts
+
+
+def main():
+    files=sorted((ROOT/"tests/payloads").glob("*.nvm"))+sorted((ROOT/"tests/edge_cases_v2").glob("*.nvm"))
+    digests={b:sha(b.read_bytes()) for b in [FULL,LITE]}
+    for b in digests:
+        assert invoke(b,"--version")=="neurovm 0.2.0"
+    full=bench(FULL)
+    lite=bench(LITE)
+    assert full["parity_mismatches"]==0
+    expected=references()
+    facts=verify(FULL,"interpreter",full,files,expected)
+    assert verify(FULL,"jit",full["jit"],files,expected)==facts
+    assert verify(LITE,"interpreter",lite,files,expected)==facts
+    assert all(sha(b.read_bytes())==v for b,v in digests.items())
+    ext=".exe" if os.name=="nt" else ""
+    data={"neurovm"+ext:FULL.read_bytes(),"interpreter/neurovm"+ext:LITE.read_bytes(),
+          "LICENSE":(ROOT/"LICENSE").read_bytes()}
+    full["standalone_interpreter"]=lite
+    full["sha256"]={name:sha(value) for name,value in data.items() if name!="LICENSE"}
+    report=json.dumps(full,indent=2,ensure_ascii=True)+"\n"
+    (OUT/"eval_report.json").write_text(report,encoding="utf8")
+    data["eval_report.json"]=report.encode()
+    data["SHA256SUMS"]="".join(f"{sha(v)}  {k}\n" for k,v in data.items()).encode()
+    package=OUT/f"neurovm-v0.2.0-{full['os']}-{full['arch']}.zip"
+    with zipfile.ZipFile(package,"w") as z:
+        for name,value in data.items():
+            item=zipfile.ZipInfo(name)
+            item.create_system=3
+            item.external_attr=(0o100755 if name in full["sha256"] else 0o100644)<<16
+            z.writestr(item,value,compress_type=zipfile.ZIP_DEFLATED)
+    with zipfile.ZipFile(package) as z:
+        assert z.testzip() is None
+        assert all(z.read(k)==v for k,v in data.items())
+    checksum=f"{sha(package.read_bytes())}  {package.name}\n"
+    (OUT/"SHA256SUMS").write_text(checksum)
+    print(checksum,full["sha256"])
+
+
+if __name__=="__main__":
+    main()

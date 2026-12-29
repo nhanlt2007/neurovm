@@ -6,7 +6,13 @@ Review the current main branch before reporting a problem. If private vulnerabil
 
 Only NeuroVM source enters the guest. The CLI reads the host-selected file or stdin. The MCP tools accept inline source and use a fixed host policy. No guest instruction opens files, starts a process, connects to a network, imports native code or changes policy. The only supported capability is math.sin. The VM checks authorization again at dispatch.
 
-The parser builds structured control flow and unique, typed temporary registers. Bytecode is internal. Do not deserialize arbitrary words into the interpreter. Before interval analysis, a structural pass checks control-flow targets, type signatures, register accesses, constant encodings and call argument spans. Lexical scoping and induction-variable ownership still rely on the compiler. The crate forbids unsafe Rust. No independent security audit has been performed.
+The parser builds structured control flow and unique, typed temporary registers. Bytecode is internal. Do not deserialize arbitrary words into the interpreter. Before interval analysis, a structural pass checks control-flow targets, type signatures, register accesses, constant encodings and call argument spans. Lexical scoping and induction-variable ownership still rely on the compiler. The interpreter-only build denies unsafe Rust. In a default build, the JIT module is the sole exception in NeuroVM. The native backend, its dependencies and executable memory handling extend the trusted code base. No independent security audit has been performed.
+
+## Native execution
+
+Only the host selects a backend. The JIT has no guest-controlled symbol names or foreign imports. It receives a frame, remaining fuel, a continuation PC and an optional trace buffer. Native branches check addresses with an unsigned comparison and guard signed division and remainder before issuing machine instructions. Fuel is committed at every exit. The Rust dispatcher owns frame allocation, call depth and capability checks. Native entry points stay private to the module that owns their code pages.
+
+The engine rechecks source on each request under the current policy. Cached code requires identical source and trace mode. Memory is reset on entry. The one-entry cache may retain host storage after evaluation. Compilation time, retained capacity and executable pages are outside guest accounting. Use the interpreter-only build when executable memory or compiler dependencies are unsuitable.
 
 ## Resource accounting
 

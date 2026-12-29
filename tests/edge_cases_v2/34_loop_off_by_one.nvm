@@ -1,0 +1,5 @@
+let arr = array(4);
+let n = 4;
+let sum = 0;
+for i in 0..n { sum = sum + arr[i + 1]; }
+return sum;

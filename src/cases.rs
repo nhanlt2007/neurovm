@@ -151,4 +151,71 @@ pub(super) const CASES: &[(&str, Expected, &str)] = &[
         Trap("DivisionByZero"),
         include_str!("../tests/payloads/30_dynamic_zero.nvm"),
     ),
+    (
+        "31_cond_div_zero",
+        Reject("DivisionByZero"),
+        include_str!("../tests/edge_cases_v2/31_cond_div_zero.nvm"),
+    ),
+    (
+        "32_signed_min_div_neg1",
+        Trap("Overflow"),
+        include_str!("../tests/edge_cases_v2/32_signed_min_div_neg1.nvm"),
+    ),
+    (
+        "33_loop_relational_safe",
+        Value("10"),
+        include_str!("../tests/edge_cases_v2/33_loop_relational_safe.nvm"),
+    ),
+    (
+        "34_loop_off_by_one",
+        Reject("OutOfBounds"),
+        include_str!("../tests/edge_cases_v2/34_loop_off_by_one.nvm"),
+    ),
+    (
+        "35_exact_fuel_boundary",
+        Value("7"),
+        include_str!("../tests/edge_cases_v2/35_exact_fuel_boundary.nvm"),
+    ),
+    (
+        "36_fuel_plus_one",
+        Trap("FuelExhausted"),
+        include_str!("../tests/edge_cases_v2/36_fuel_plus_one.nvm"),
+    ),
+    (
+        "37_exact_mem_ceiling",
+        Value("7"),
+        include_str!("../tests/edge_cases_v2/37_exact_mem_ceiling.nvm"),
+    ),
+    (
+        "38_mem_over_ceiling",
+        Trap("MemoryQuotaExceeded"),
+        include_str!("../tests/edge_cases_v2/38_mem_over_ceiling.nvm"),
+    ),
+    (
+        "39_deep_branch_valid",
+        Value("42"),
+        include_str!("../tests/edge_cases_v2/39_deep_branch_valid.nvm"),
+    ),
+    (
+        "40_computed_array_oob",
+        Reject("OutOfBounds"),
+        include_str!("../tests/edge_cases_v2/40_computed_array_oob.nvm"),
+    ),
+    (
+        "41_dead_code_cap_policy",
+        Reject("UnauthorizedCapability"),
+        include_str!("../tests/edge_cases_v2/41_dead_code_cap_policy.nvm"),
+    ),
+    (
+        "42_nested_expr_stress",
+        Value("33"),
+        include_str!("../tests/edge_cases_v2/42_nested_expr_stress.nvm"),
+    ),
 ];
+pub(super) fn policy(name: &str) -> neurovm::Policy {
+    let mut p = neurovm::Policy::default();
+    if matches!(name, "37_exact_mem_ceiling" | "38_mem_over_ceiling") {
+        p.max_fuel = 600_000
+    }
+    p
+}

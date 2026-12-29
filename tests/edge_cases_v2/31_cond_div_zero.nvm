@@ -1,0 +1,6 @@
+fn divide(x: i64) -> i64 {
+    if x < 0 { return 0; }
+    if x > 0 { return 10 / x; } else { return 10 / x; }
+    return 0;
+}
+return divide(0);

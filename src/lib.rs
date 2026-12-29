@@ -1,6 +1,9 @@
 //! Compile untrusted source to a checked, opaque executable.
 pub mod frontend;
 pub mod ir;
+#[cfg(feature = "jit")]
+#[allow(unsafe_code)]
+mod jit;
 pub mod vm;
 use std::fmt;
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,6 +55,8 @@ pub mod verifier;
 use std::time::Instant;
 #[derive(Debug)]
 pub struct Report {
+    pub backend: Backend,
+    pub compile_us: Option<f64>,
     pub verify_us: f64,
     pub exec_us: Option<f64>,
     pub elapsed_us: f64,
@@ -59,31 +64,96 @@ pub struct Report {
     pub trace: Option<String>,
     pub outcome: Result<Option<vm::Value>>,
 }
-pub fn evaluate(src: &str, p: &Policy, execute: bool, inspect: bool) -> Report {
-    let start = Instant::now();
-    let mut trace = inspect.then(String::new);
-    let mut stats = vm::Stats::default();
-    let checked = frontend::parse(src).and_then(|ir| {
-        verifier::verify(&ir, p, &mut trace)?;
-        Ok(ir)
-    });
-    let verify_us = start.elapsed().as_secs_f64() * 1e6;
-    let mut exec_us = None;
-    let outcome = checked.and_then(|ir| {
-        if !execute {
-            return Ok(None);
+
+#[derive(Default, Debug, Copy, Clone, PartialEq, Eq)]
+pub enum Backend {
+    #[default]
+    Interpreter,
+    #[cfg(feature = "jit")]
+    Jit,
+}
+impl Backend {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Interpreter => "interpreter",
+            #[cfg(feature = "jit")]
+            Self::Jit => "jit",
         }
-        let now = Instant::now();
-        let result = vm::Executable::lower(&ir).run(p, &mut stats, inspect);
-        exec_us = Some(now.elapsed().as_secs_f64() * 1e6);
-        result.map(Some)
-    });
-    Report {
-        verify_us,
-        exec_us,
-        elapsed_us: start.elapsed().as_secs_f64() * 1e6,
-        stats,
-        trace,
-        outcome,
     }
+    pub fn parse(name: &str) -> std::result::Result<Self, &'static str> {
+        match name {
+            "interpreter" => Ok(Self::Interpreter),
+            #[cfg(feature = "jit")]
+            "jit" => Ok(Self::Jit),
+            _ => Err("unavailable backend (use interpreter or build with --features jit)"),
+        }
+    }
+}
+/// Cache only lowering, never outcomes or the policy decision. Each request
+/// reparses and verifies its complete source with the supplied policy.
+pub struct Engine {
+    backend: Backend,
+    cached: Option<(String, bool, vm::Executable)>,
+}
+impl Engine {
+    pub fn new(backend: Backend) -> Self {
+        Self {
+            backend,
+            cached: None,
+        }
+    }
+    fn lower(&self, ir: &ir::Program, _trace: bool) -> Result<vm::Executable> {
+        let code = vm::Executable::lower(ir);
+        #[cfg(feature = "jit")]
+        if self.backend == Backend::Jit {
+            let mut code = code;
+            code.compile(ir, _trace)?;
+            return Ok(code);
+        }
+        Ok(code)
+    }
+    pub fn evaluate(&mut self, src: &str, p: &Policy, execute: bool, inspect: bool) -> Report {
+        let start = Instant::now();
+        let mut trace = inspect.then(String::new);
+        let mut stats = vm::Stats::default();
+        let checked = frontend::parse(src).and_then(|ir| {
+            verifier::verify(&ir, p, &mut trace)?;
+            Ok(ir)
+        });
+        let verify_us = start.elapsed().as_secs_f64() * 1e6;
+        let mut exec_us = None;
+        let mut compile_us = None;
+        let outcome = checked.and_then(|ir| {
+            if !execute {
+                return Ok(None);
+            }
+            if !matches!(&self.cached,Some((key,mode,_)) if key==src && *mode==inspect) {
+                let now = Instant::now();
+                let code = self.lower(&ir, inspect);
+                compile_us = Some(now.elapsed().as_secs_f64() * 1e6);
+                self.cached = Some((src.to_owned(), inspect, code?));
+            }
+            let (_, _, code) = self
+                .cached
+                .as_mut()
+                .ok_or_else(|| Error::new(0, "CompileError", "missing code"))?;
+            let now = Instant::now();
+            let result = code.run(p, &mut stats, inspect);
+            exec_us = Some(now.elapsed().as_secs_f64() * 1e6);
+            result.map(Some)
+        });
+        Report {
+            backend: self.backend,
+            verify_us,
+            compile_us,
+            exec_us,
+            elapsed_us: start.elapsed().as_secs_f64() * 1e6,
+            stats,
+            trace,
+            outcome,
+        }
+    }
+}
+pub fn evaluate(src: &str, p: &Policy, execute: bool, inspect: bool) -> Report {
+    Engine::new(Backend::Interpreter).evaluate(src, p, execute, inspect)
 }

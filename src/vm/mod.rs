@@ -11,6 +11,7 @@ enum Code {
     Store,
     Branch,
     Jump,
+    EmptyRange,
     Call,
     Sin,
     Denied,
@@ -28,24 +29,29 @@ struct Chunk {
     params: usize,
     ret: Type,
 }
+pub(crate) fn layout(f: &Function) -> (Vec<(u64, u32)>, u64) {
+    let mut words = f.types.len() as u64;
+    let arrays = f
+        .types
+        .iter()
+        .map(|t| {
+            let base = words;
+            let n = if let Type::Array(n) = t { *n } else { 0 };
+            words += u64::from(n);
+            (base, n)
+        })
+        .collect();
+    (arrays, words)
+}
 impl From<&Function> for Chunk {
     fn from(f: &Function) -> Self {
         let mut pool = vec![];
-        let mut words = f.types.len() as u64;
-        let arrays = f
-            .types
-            .iter()
-            .map(|t| {
-                let base = words;
-                let n = if let Type::Array(n) = t { *n } else { 0 };
-                words += u64::from(n);
-                (base, n)
-            })
-            .collect();
+        let (arrays, words) = layout(f);
         let code = f
             .code
             .iter()
-            .map(|i| match i.op {
+            .enumerate()
+            .map(|(pc, i)| match i.op {
                 Op::Const(d, x) => {
                     pool.push(x);
                     Word(Code::Const, d, (pool.len() - 1) as Reg, 0)
@@ -65,6 +71,10 @@ impl From<&Function> for Chunk {
                 Op::Load(d, a, x) => Word(Code::Load, d, a, x),
                 Op::Store(a, x, v) => Word(Code::Store, a, x, v),
                 Op::Branch(c, t) => Word(Code::Branch, c, t as Reg, 0),
+                Op::Jump(t) if pc == t + 3 && f.counted.contains(&pc) => match f.code[t].op {
+                    Op::Binary(_, Bin::Lt, i, n) => Word(Code::EmptyRange, t as Reg, i, n),
+                    _ => Word(Code::Jump, t as Reg, 0, 0),
+                },
                 Op::Jump(t) => Word(Code::Jump, t as Reg, 0, 0),
                 Op::Call(d, id, a) => Word(Code::Call, d, id, a),
                 Op::Cap(d, ref n, x) => Word(
@@ -105,22 +115,53 @@ pub enum Value {
 }
 pub struct Executable {
     chunks: Vec<Chunk>,
+    scratch: Vec<u64>,
+    #[cfg(feature = "jit")]
+    native: Option<crate::jit::Native>,
 }
 impl Executable {
     pub(crate) fn lower(p: &Program) -> Self {
         Self {
             chunks: p.functions.iter().map(Chunk::from).collect(),
+            scratch: vec![],
+            #[cfg(feature = "jit")]
+            native: None,
         }
     }
-    pub(crate) fn run(&self, p: &Policy, s: &mut Stats, trace: bool) -> Result<Value> {
+    #[cfg(feature = "jit")]
+    pub(crate) fn compile(&mut self, ir: &Program, trace: bool) -> Result<()> {
+        self.native = Some(crate::jit::Native::compile(ir, trace)?);
+        Ok(())
+    }
+    pub(crate) fn run(&mut self, p: &Policy, s: &mut Stats, trace: bool) -> Result<Value> {
         let mut stack = Vec::new();
         let mut used = 0;
         let mut line = 1;
         let mut frame = Frame::new(self, 0, 0, p, used, line, s)?;
+        let mut cycle: Option<(usize, u64, Vec<u64>)> = None;
         loop {
             let f = &self.chunks[frame.id];
             let bytes = frame.bytes();
             s.peak_mem_bytes = s.peak_mem_bytes.max(used + bytes);
+            #[cfg(feature = "jit")]
+            if let Some(native) = &self.native {
+                let mut remaining = p.max_fuel - s.fuel_used;
+                let (stop, error) =
+                    native.dispatch(frame.id, frame.pc, &mut frame.words, &mut remaining, s)?;
+                s.fuel_used = p.max_fuel - remaining;
+                frame.pc = stop;
+                let where_ = f
+                    .lines
+                    .get(stop)
+                    .ok_or_else(|| Error::new(0, "JitError", "invalid native PC"))?;
+                if let Some(reason) = error {
+                    return Err(Error::new(
+                        *where_,
+                        reason,
+                        format!("function {} pc {stop}", frame.id),
+                    ));
+                }
+            }
             let pc = frame.pc;
             line = f.lines[pc];
             let Word(op, d, x, y) = f.code[pc];
@@ -171,8 +212,41 @@ impl Executable {
                         frame.pc = x
                     }
                 }
-                Code::Jump => frame.pc = d,
+                Code::EmptyRange => {
+                    // An empty, frozen half-open range has exactly four unit
+                    // instructions per taken iteration. Leave the tail to dispatch.
+                    if !trace {
+                        let count = (r[y] as i64 as i128 - r[x] as i64 as i128).max(0) as u64;
+                        let skip = count.min((p.max_fuel - s.fuel_used) / 4);
+                        r[x] = r[x].wrapping_add(skip);
+                        s.fuel_used += skip * 4;
+                    }
+                    frame.pc = d;
+                }
+                Code::Jump => {
+                    frame.pc = d;
+                    // Identical full frame at the same back edge implies an
+                    // identical deterministic cycle. Calls invalidate the snapshot.
+                    if d <= pc && !trace && r.len() <= 32 {
+                        if let Some((at, old, saved)) = &cycle
+                            && *at == pc
+                            && saved == r
+                        {
+                            let cost = s.fuel_used - old;
+                            let repeats = (p.max_fuel - s.fuel_used) / cost;
+                            s.fuel_used += cost * repeats;
+                            cycle = None;
+                        } else if let Some((at, old, saved)) = &mut cycle {
+                            *at = pc;
+                            *old = s.fuel_used;
+                            saved.clone_from(r);
+                        } else {
+                            cycle = Some((pc, s.fuel_used, r.clone()));
+                        }
+                    }
+                }
                 Code::Call => {
+                    cycle = None;
                     if stack.len() + 1 >= p.max_depth {
                         return Err(fail("DepthExceeded"));
                     }
@@ -195,12 +269,14 @@ impl Executable {
                 }
                 Code::Sin | Code::Denied => return Err(fail("UnauthorizedCapability")),
                 Code::Return => {
+                    cycle = None;
                     let v = r[d];
                     if let Some(mut prev) = stack.pop() {
                         used -= prev.bytes();
                         prev.words[frame.dest] = v;
                         frame = prev;
                     } else {
+                        self.scratch = frame.words;
                         return Ok(match f.ret {
                             Type::Float => Value::Float(f64::from_bits(v)),
                             Type::Bool => Value::Bool(v != 0),
@@ -223,7 +299,7 @@ impl Frame {
         size_of::<Self>() + self.words.len() * 8
     }
     fn new(
-        e: &Executable,
+        e: &mut Executable,
         id: usize,
         dest: usize,
         p: &Policy,
@@ -256,7 +332,12 @@ impl Frame {
             return Err(Error::new(line, "FuelExhausted", "frame initialization"));
         }
         stats.fuel_used += extra;
-        let mut words = Vec::new();
+        let mut words = if id == 0 {
+            std::mem::take(&mut e.scratch)
+        } else {
+            Vec::new()
+        };
+        words.clear();
         words.try_reserve_exact(n).map_err(|_| fail())?;
         words.resize(n, 0);
         Ok(Self {

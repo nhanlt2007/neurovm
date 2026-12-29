@@ -1,5 +1,9 @@
 name: CI
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -9,7 +13,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -17,18 +21,25 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       - run: rustup override set stable
       - run: rustc -Vv
+      - run: cargo fetch --locked
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --frozen -- -D warnings
+      - run: cargo clippy --all-targets --no-default-features --frozen -- -D warnings
       - run: cargo test --workspace --frozen
+      - run: cargo test --workspace --no-default-features --frozen
       - run: cargo test --workspace --release --frozen
+      - run: cargo build --release --frozen
+      - run: cargo build --release --no-default-features --target-dir target/lite --frozen
       - run: cargo run --release --frozen -- bench
+      - name: Verify standalone binaries and package both modes
+        shell: bash
+        run: |
+          python=python3
+          suffix=
+          if [[ "$RUNNER_OS" == "Windows" ]]; then python=python; suffix=.exe; fi
+          "$python" tools/check_release.py "target/release/neurovm$suffix" "target/lite/release/neurovm$suffix" target/distribution
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: eval-${{ matrix.os }}
-          path: benchmarks/eval_report.json
-          if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: neurovm-${{ matrix.os }}
-          path: target/release/neurovm${{ runner.os == 'Windows' && '.exe' || '' }}
+          name: release-${{ matrix.os }}
+          path: target/distribution/
           if-no-files-found: error

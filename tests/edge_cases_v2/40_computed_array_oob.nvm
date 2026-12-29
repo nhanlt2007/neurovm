@@ -1,0 +1,5 @@
+let arr = array(4);
+let a = 3;
+let b = 1;
+let idx = (a * 3 - b) % 10 - 2;
+return arr[idx];
