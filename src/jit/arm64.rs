@@ -1,6 +1,8 @@
 //! AAPCS64 leaf. x0 is the frame base, x1 points to fuel, x2 holds the
 //! continuation then the current PC, x3 is remaining fuel. No guest calls.
-use super::{Bin, DIV, FUEL, Function, INVALID, OOB, OVER, Op, Reg, Result, Type, fail, host};
+use super::{
+    Bin, DIV, FUEL, Function, INVALID, OOB, OVER, Op, Reg, Result, Type, baseline_exit, fail,
+};
 use dynasmrt::{DynasmApi, DynasmLabelApi, VecAssembler, aarch64::Aarch64Relocation, dynasm};
 type Asm = VecAssembler<Aarch64Relocation>;
 fn off(r: Reg) -> u32 {
@@ -16,19 +18,20 @@ fn literal(a: &mut Asm, value: u64) {
 }
 pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
     use Bin::*;
-    let mut a = Asm::new(0);
+    let n = f.code.len();
+    let mut a = Asm::new_with_capacity(0, 128 + 48 * n, 1, 8, n, 8 + 2 * n, n + 1);
     let labels: Vec<_> = f.code.iter().map(|_| a.new_dynamic_label()).collect();
     // BTI c is a hint on machines without branch target identification.
     dynasm!(a; .arch aarch64; hint #34; ldr x3,[x1]; cbz x2,=>labels[0]);
-    for (pc, i) in f.code.iter().enumerate() {
-        if host(f, &i.op) && !matches!(i.op, Op::Return(_)) {
-            dynasm!(a; .arch aarch64; cmp x2,#(pc+1) as u32; b.eq =>labels[pc+1]);
+    for pc in 0..n {
+        if let Some(resume) = baseline_exit(f, pc) {
+            dynasm!(a; .arch aarch64; cmp x2,#resume as u32; b.eq =>labels[resume]);
         }
     }
     dynasm!(a; .arch aarch64; b ->invalid);
     for (pc, inst) in f.code.iter().enumerate() {
         dynasm!(a; .arch aarch64; =>labels[pc]; movz x2,#pc as u32);
-        if host(f, &inst.op) {
+        if matches!(inst.op, Op::Return(_)) || baseline_exit(f, pc).is_some() {
             dynasm!(a; .arch aarch64; b ->finish);
             continue;
         }

@@ -17,7 +17,9 @@ use cranelift_codegen::ir::{
     types::{F64, I64},
 };
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Switch, Variable};
-use cranelift_jit::{JITBuilder, JITModule};
+use cranelift_jit::{
+    BranchProtection, JITBuilder, JITMemoryKind, JITMemoryProvider, JITModule, SystemMemoryProvider,
+};
 use cranelift_module::{Module, default_libcall_names};
 const MEM: MemFlagsData = MemFlagsData::new();
 const FUEL: i64 = 1;
@@ -252,55 +254,139 @@ struct NativeFn {
     entry: Entry,
     words: u64,
 }
+// Small while loops can reach a fixed point. Return the back edge to the
+// same exact-state and fuel accounting used by the interpreter. Counted
+// loops stay native unless the body is empty. The host dispatches the jump
+// itself, so the only permitted continuation for it is the verified target.
+#[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+fn baseline_exit(f: &Function, pc: usize) -> Option<usize> {
+    let op = &f.code[pc].op;
+    match *op {
+        Op::Jump(t) if t <= pc && pc - t <= 12 => {
+            let counted = f.counted.contains(&pc);
+            ((counted && pc == t + 3) || (!counted && f.types.len() <= 32 && f.array_words == 0))
+                .then_some(t)
+        }
+        Op::Return(_) => None,
+        _ if host(f, op) => Some(pc + 1),
+        _ => None,
+    }
+}
+
+enum Pages {
+    Optimized(Option<Box<JITModule>>),
+    Baseline(Box<SystemMemoryProvider>),
+}
+impl Drop for Pages {
+    fn drop(&mut self) {
+        // SAFETY: function pointers never escape Native and all dispatches
+        // borrow it. This also releases partial allocations on compilation errors.
+        unsafe {
+            match self {
+                Self::Optimized(m) => {
+                    if let Some(module) = m.take() {
+                        module.free_memory()
+                    }
+                }
+                Self::Baseline(m) => m.free_memory(),
+            }
+        }
+    }
+}
 pub(crate) struct Native {
-    module: Option<JITModule>,
+    _pages: Pages,
     functions: Vec<NativeFn>,
     trace: bool,
 }
 impl Native {
-    pub(crate) fn compile(p: &Program, trace: bool, optimize: bool) -> Result<Self> {
+    #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+    fn baseline(p: &Program, code: &crate::vm::Executable) -> Result<Self> {
+        // Every leaf is position independent with no imports or relocations.
+        // Use the same Cranelift memory provider directly. Avoid building a
+        // target ISA, linker and optimization context for preassembled bytes.
+        let mut pages = Pages::Baseline(Box::new(SystemMemoryProvider::new()));
+        let Pages::Baseline(memory) = &mut pages else {
+            return Err(fail("missing baseline allocator"));
+        };
+        let mut pending = Vec::with_capacity(p.functions().len());
+        for (id, f) in p.functions().iter().enumerate() {
+            let (arrays, words) = code.native_layout(id);
+            let bytes = baseline::assemble(f, arrays)?;
+            if bytes.is_empty() {
+                return Err(fail("empty native function"));
+            }
+            let dst = memory
+                .allocate(bytes.len(), 16, JITMemoryKind::Executable)
+                .map_err(fail)?;
+            if dst.is_null() {
+                return Err(fail("missing code allocation"));
+            }
+            // SAFETY: the provider reserved bytes.len() writable bytes, disjoint
+            // from the assembler Vec. No entries are callable before finalize.
+            unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), dst, bytes.len()) };
+            pending.push((dst.cast_const(), words));
+        }
+        // Finalization clears the instruction cache, seals pages RX and
+        // synchronizes pipelines. Each ARM64 entry starts with BTI c.
+        let protection = if cfg!(target_arch = "aarch64") {
+            BranchProtection::BTI
+        } else {
+            BranchProtection::None
+        };
+        memory.finalize(protection).map_err(fail)?;
+        let functions = pending
+            .into_iter()
+            .map(|(ptr, words)| {
+                // SAFETY: sealed leaves implement Entry on this platform, and
+                // their owning Pages is retained for the lifetime of Native.
+                let entry = unsafe { std::mem::transmute::<*const u8, Entry>(ptr) };
+                NativeFn { entry, words }
+            })
+            .collect();
+        Ok(Self {
+            _pages: pages,
+            functions,
+            trace: false,
+        })
+    }
+
+    pub(crate) fn compile(
+        p: &Program,
+        code: &crate::vm::Executable,
+        trace: bool,
+        optimize: bool,
+    ) -> Result<Self> {
+        // ARM64 resume PCs must fit imm12. The structural verifier bounds
+        // register indices to 0..1024. Tracing uses the optimizing backend.
+        #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+        if !optimize && !trace && p.functions().iter().all(|f| f.code.len() <= 4096) {
+            return Self::baseline(p, code);
+        }
         let builder = JITBuilder::with_flags(
             &[("opt_level", "speed"), ("enable_verifier", "true")],
             default_libcall_names(),
         )
         .map_err(fail)?;
-        let mut native = Self {
-            module: Some(JITModule::new(builder)),
-            functions: vec![],
-            trace,
+        let mut pages = Pages::Optimized(Some(Box::new(JITModule::new(builder))));
+        let Pages::Optimized(Some(module)) = &mut pages else {
+            return Err(fail("missing native module"));
         };
-        let module = native
-            .module
-            .as_mut()
-            .ok_or_else(|| fail("missing native module"))?;
+        let mut functions = Vec::with_capacity(p.functions().len());
         if module.target_config().pointer_type() != I64 {
             return Err(fail("requires a 64-bit host"));
         }
         let mut ids = vec![];
         let mut fc = FunctionBuilderContext::new();
-        for f in p.functions() {
+        for (index, f) in p.functions().iter().enumerate() {
             let mut ctx = module.make_context();
             ctx.func.signature.params.extend([AbiParam::new(I64); 4]);
             ctx.func.signature.returns.push(AbiParam::new(I64));
             let id = module
                 .declare_anonymous_function(&ctx.func.signature)
                 .map_err(fail)?;
-            let (layout, _, words) = crate::vm::layout(f);
-            // Compact, position-independent leaf functions. The
-            // Cranelift IR path remains selectable for optimization and tracing.
-            // At most 4096 instructions keeps ARM64 resume PCs within imm12.
-            // Structural verification limits register indices to 0..1024.
-            #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
-            if !optimize && !trace && f.code.len() <= 4096 {
-                let bytes = baseline::assemble(f, &layout)?;
-                module
-                    .define_function_bytes(id, 16, &bytes, &[])
-                    .map_err(fail)?;
-                ids.push((id, words));
-                continue;
-            }
+            let (layout, words) = code.native_layout(index);
             let mut b = FunctionBuilder::new(&mut ctx.func, &mut fc);
-            emit(&mut b, f, &layout, trace);
+            emit(&mut b, f, layout, trace);
             b.finalize(module.target_config());
             module.define_function(id, &mut ctx).map_err(fail)?;
             ids.push((id, words));
@@ -311,9 +397,13 @@ impl Native {
             // SAFETY: all definitions have four native 64-bit C ABI parameters and
             // one u64 return. The owning module outlives all uses of its private entries.
             let entry = unsafe { std::mem::transmute::<*const u8, Entry>(ptr) };
-            native.functions.push(NativeFn { entry, words });
+            functions.push(NativeFn { entry, words });
         }
-        Ok(native)
+        Ok(Self {
+            _pages: pages,
+            functions,
+            trace,
+        })
     }
     pub(crate) fn dispatch(
         &self,
@@ -357,13 +447,5 @@ impl Native {
             _ => return Err(fail("invalid native continuation")),
         };
         Ok((status as u32 as usize, reason))
-    }
-}
-impl Drop for Native {
-    fn drop(&mut self) {
-        if let Some(m) = self.module.take() {
-            // SAFETY: no entry points are exported and dispatch borrows this owner.
-            unsafe { m.free_memory() }
-        }
     }
 }

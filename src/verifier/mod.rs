@@ -143,6 +143,42 @@ fn branch(f: &Function, pc: usize, edge: usize, s: &mut [Range]) -> bool {
     }
     true
 }
+// One contiguous row per reachable PC. The worklist only stores indices,
+// so growing the arena never invalidates a live reference. The caller checks
+// the instruction-register product before reserving storage.
+struct States {
+    width: usize,
+    offsets: Vec<Option<usize>>,
+    values: Vec<Range>,
+}
+impl States {
+    fn get(&self, pc: usize) -> Option<&[Range]> {
+        let start = self.offsets[pc]?;
+        Some(&self.values[start..start + self.width])
+    }
+    fn merge(&mut self, pc: usize, next: &[Range], types: &[Type], widen: bool) -> bool {
+        let Some(start) = self.offsets[pc] else {
+            self.offsets[pc] = Some(self.values.len());
+            self.values.extend_from_slice(next);
+            return true;
+        };
+        let mut changed = false;
+        let old = &mut self.values[start..start + self.width];
+        for ((a, &b), ty) in old.iter_mut().zip(next).zip(types) {
+            if *a == b {
+                continue;
+            }
+            let join = match ty {
+                Type::Float => TOP,
+                Type::Bool => a.join(b, false),
+                _ => a.join(b, widen),
+            };
+            changed |= *a != join;
+            *a = join;
+        }
+        changed
+    }
+}
 fn analyze(
     f: &Function,
     id: usize,
@@ -174,60 +210,79 @@ fn analyze(
     if n * width > 1_000_000 {
         return Err(limit());
     }
-    let mut states: Vec<Option<Vec<Range>>> = vec![None; n];
-    states[0] = Some(
-        f.types
+    let mut out: Vec<_> = f
+        .types
+        .iter()
+        .map(|t| if *t == Type::Bool { BOOL } else { TOP })
+        .collect();
+    // No joins or back edges: transfer once, with the same work charge.
+    // The policy scan above still visits instructions after an early return.
+    if trace.is_none()
+        && !f
+            .code
             .iter()
-            .map(|t| if *t == Type::Bool { BOOL } else { TOP })
-            .collect(),
-    );
+            .any(|i| matches!(i.op, Op::Branch(..) | Op::Jump(_)))
+    {
+        for i in &f.code {
+            *budget = budget.checked_sub(width).ok_or_else(limit)?;
+            transfer(f, i, &mut out)?;
+            if matches!(i.op, Op::Return(_)) {
+                break;
+            }
+        }
+        return Ok(());
+    }
+    let mut states = States {
+        width,
+        offsets: vec![None; n],
+        values: Vec::with_capacity(n * width),
+    };
+    states.merge(0, &out, &f.types, false);
     let mut queued = vec![false; n];
     let mut work = VecDeque::from([0]);
+    let mut refined = vec![TOP; width];
+    let mut saw_fault = false;
     while let Some(pc) = work.pop_front() {
         *budget = budget.checked_sub(width).ok_or_else(limit)?;
         queued[pc] = false;
-        let Some(mut out) = states[pc].clone() else {
+        let Some(input) = states.get(pc) else {
             continue;
         };
+        out.copy_from_slice(input);
         let i = &f.code[pc];
-        // Wait for convergence before reporting faults. A later predecessor may widen the state.
-        // A certain trap has no normal successor. If later inputs widen,
-        // the worklist revisits this instruction with the new state.
+        // A certain trap has no normal successor. Later inputs may widen
+        // the state, so defer diagnostics until convergence.
         if transfer(f, i, &mut out).is_err() {
+            saw_fault = true;
             continue;
         }
         for (edge, target) in i.op.successors(pc).into_iter().enumerate() {
             let Some(t) = target else { continue };
-            let mut next = out.clone();
-            if !branch(f, pc, edge, &mut next) {
-                continue;
-            }
-            let changed = if let Some(old) = &mut states[t] {
-                let mut any = false;
-                for ((a, b), ty) in old.iter_mut().zip(next).zip(&f.types) {
-                    let join = match ty {
-                        Type::Float if *a != b => TOP,
-                        Type::Bool => a.join(b, false),
-                        _ => a.join(b, t <= pc),
-                    };
-                    any |= *a != join;
-                    *a = join;
+            let next = if matches!(i.op, Op::Branch(..)) {
+                refined.copy_from_slice(&out);
+                if !branch(f, pc, edge, &mut refined) {
+                    continue;
                 }
-                any
+                &refined
             } else {
-                states[t] = Some(next);
-                true
+                &out
             };
-            if changed && !queued[t] {
+            if states.merge(t, next, &f.types, t <= pc) && !queued[t] {
                 queued[t] = true;
                 work.push_back(t)
             }
         }
     }
     dbm::check(f, &states, trace, budget)?;
+    // Every changed reachable row was processed to convergence. If all
+    // transfers succeeded there is no deferred diagnostic to reconstruct.
+    if !saw_fault && trace.is_none() {
+        return Ok(());
+    }
     const TRUNCATED: &str = "[trace truncated]\n";
     let mut tracing = trace.as_ref().is_some_and(|s| !s.ends_with(TRUNCATED));
-    for (pc, (i, state)) in f.code.iter().zip(states).enumerate() {
+    for (pc, i) in f.code.iter().enumerate() {
+        let state = states.get(pc);
         const MAX_TRACE: usize = 1_000_000;
         if tracing
             && let Some(log) = trace
@@ -242,7 +297,7 @@ fn analyze(
                 i.op,
                 i.op.successors(pc)
             );
-            if let Some(s) = &state {
+            if let Some(s) = state {
                 for (k, v) in s.iter().enumerate() {
                     match f.types[k] {
                         Type::Array(n) => {
@@ -273,8 +328,9 @@ fn analyze(
                 tracing = false;
             }
         }
-        if let Some(mut s) = state {
-            transfer(f, i, &mut s)?
+        if let Some(s) = state {
+            out.copy_from_slice(s);
+            transfer(f, i, &mut out)?
         }
     }
     Ok(())

@@ -58,7 +58,7 @@ pub(crate) fn layout(f: &Function) -> (Vec<(u64, u32)>, u64, u64) {
 }
 impl From<&Function> for Chunk {
     fn from(f: &Function) -> Self {
-        let mut pool = vec![];
+        let mut pool = Vec::with_capacity(f.types.len().min(64));
         let (arrays, words, initialized) = layout(f);
         let code = f
             .code
@@ -143,8 +143,13 @@ impl Executable {
         }
     }
     #[cfg(feature = "jit")]
+    pub(crate) fn native_layout(&self, id: usize) -> (&[(u64, u32)], u64) {
+        let f = &self.chunks[id];
+        (&f.arrays, f.initialized)
+    }
+    #[cfg(feature = "jit")]
     pub(crate) fn compile(&mut self, ir: &Program, trace: bool, optimize: bool) -> Result<()> {
-        self.native = Some(crate::jit::Native::compile(ir, trace, optimize)?);
+        self.native = Some(crate::jit::Native::compile(ir, self, trace, optimize)?);
         Ok(())
     }
     pub(crate) fn run(&mut self, p: &Policy, s: &mut Stats, trace: bool) -> Result<Value> {

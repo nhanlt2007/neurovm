@@ -20,8 +20,8 @@ fn function(name: &str) -> Function {
         name: name.into(),
         params: 0,
         ret: Int,
-        code: vec![],
-        types: vec![],
+        code: Vec::with_capacity(16),
+        types: Vec::with_capacity(16),
         array_words: 0,
         counted: vec![],
     }

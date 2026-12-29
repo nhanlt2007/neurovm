@@ -12,7 +12,7 @@ pub(super) fn lex(source: &str) -> Result<Vec<Token<'_>>> {
             "expected at most 65536 ASCII bytes",
         ));
     }
-    let mut out = vec![];
+    let mut out = Vec::with_capacity((source.len() / 2 + 4).min(1024));
     let b = source.as_bytes();
     let (mut i, mut line) = (0, 1);
     while i < b.len() {

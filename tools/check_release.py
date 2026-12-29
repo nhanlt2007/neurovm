@@ -59,7 +59,7 @@ def references():
 
 
 def verify(binary,backend,report,files,expected):
-    assert report["backend"]==backend and report["version"]=="0.3.0"
+    assert report["backend"]==backend and report["version"]=="0.4.0"
     assert report["jit_feature"]==(binary==FULL) and not report["debug_assertions"]
     assert report["cases"]==42 and report["warmups_per_case"]==1 and report["repeats_per_case"]==101
     assert [report[k] for k in ("TP","FP","TN","FN","mismatches","static_rejections","runtime_traps")]==[27,0,15,0,0,16,11]
@@ -128,7 +128,7 @@ def main():
     files=sorted((ROOT/"tests/payloads").glob("*.nvm"))+sorted((ROOT/"tests/edge_cases_v2").glob("*.nvm"))
     digests={b:sha(b.read_bytes()) for b in [FULL,LITE]}
     for b in digests:
-        assert invoke(b,"--version")=="neurovm 0.3.0"
+        assert invoke(b,"--version")=="neurovm 0.4.0"
     full=bench(FULL)
     lite=bench(LITE)
     assert full["parity_mismatches"]==0
@@ -146,7 +146,7 @@ def main():
     (OUT/"eval_report.json").write_text(report,encoding="utf8")
     data["eval_report.json"]=report.encode()
     data["SHA256SUMS"]="".join(f"{sha(v)}  {k}\n" for k,v in data.items()).encode()
-    package=OUT/f"neurovm-v0.3.0-{full['os']}-{full['arch']}.zip"
+    package=OUT/f"neurovm-v0.4.0-{full['os']}-{full['arch']}.zip"
     with zipfile.ZipFile(package,"w") as z:
         for name,value in data.items():
             item=zipfile.ZipInfo(name)

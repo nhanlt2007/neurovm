@@ -1,7 +1,9 @@
 //! Leaf functions using only volatile registers common to Win64 and SysV.
 //! rcx: frame, r11: fuel address, r10: balance, r8: resume/current PC.
 //! All jumps target assembler labels. Guest values are data only.
-use super::{Bin, DIV, FUEL, Function, INVALID, OOB, OVER, Op, Reg, Result, Type, fail, host};
+use super::{
+    Bin, DIV, FUEL, Function, INVALID, OOB, OVER, Op, Reg, Result, Type, baseline_exit, fail,
+};
 use dynasmrt::{DynasmApi, DynasmLabelApi, VecAssembler, dynasm, x64::X64Relocation};
 type Asm = VecAssembler<X64Relocation>;
 fn off(r: Reg) -> i32 {
@@ -9,7 +11,8 @@ fn off(r: Reg) -> i32 {
 }
 pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
     use Bin::*;
-    let mut a = Asm::new(0);
+    let n = f.code.len();
+    let mut a = Asm::new_with_capacity(0, 128 + 48 * n, 1, 8, n, 8 + 2 * n, n + 1);
     let labels: Vec<_> = f.code.iter().map(|_| a.new_dynamic_label()).collect();
     // ENDBR64 (also a no-op on CPUs without CET).
     dynasm!(a; .arch x64; .bytes [0xf3,0x0f,0x1e,0xfa]);
@@ -18,15 +21,15 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
     #[cfg(not(windows))]
     dynasm!(a; .arch x64; mov rcx,rdi; mov r11,rsi; mov r8,rdx);
     dynasm!(a; .arch x64; mov r10,[r11]; test r8,r8; jz =>labels[0]);
-    for (pc, i) in f.code.iter().enumerate() {
-        if host(f, &i.op) && !matches!(i.op, Op::Return(_)) {
-            dynasm!(a; .arch x64; cmp r8,(pc+1) as i32; je =>labels[pc+1]);
+    for pc in 0..n {
+        if let Some(resume) = baseline_exit(f, pc) {
+            dynasm!(a; .arch x64; cmp r8,resume as i32; je =>labels[resume]);
         }
     }
     dynasm!(a; .arch x64; mov r8,QWORD INVALID<<32; jmp ->finish);
     for (pc, inst) in f.code.iter().enumerate() {
         dynasm!(a; .arch x64; =>labels[pc]; mov r8d,pc as i32);
-        if host(f, &inst.op) {
+        if matches!(inst.op, Op::Return(_)) || baseline_exit(f, pc).is_some() {
             dynasm!(a; .arch x64; jmp ->finish);
             continue;
         }

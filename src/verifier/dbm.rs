@@ -69,7 +69,7 @@ impl Zone {
 
 pub(super) fn check(
     f: &Function,
-    states: &[Option<Vec<Range>>],
+    states: &super::States,
     trace: &mut Option<String>,
     budget: &mut usize,
 ) -> Result<()> {
@@ -81,7 +81,7 @@ pub(super) fn check(
             continue;
         };
         // The preheader ends with the unit-step literal, after both copies.
-        let Some(pre) = head.checked_sub(1).and_then(|k| states[k].as_ref()) else {
+        let Some(pre) = head.checked_sub(1).and_then(|k| states.get(k)) else {
             continue;
         };
         let first = pre[index as usize];
@@ -102,7 +102,7 @@ pub(super) fn check(
             *budget = budget
                 .checked_sub(1)
                 .ok_or_else(|| crate::Error::new(1, "AnalysisLimit", "loop budget"))?;
-            let Some(state) = &states[pc] else { break };
+            let Some(state) = states.get(pc) else { break };
             let inst = &f.code[pc];
             match inst.op {
                 Op::Jump(_) | Op::Branch(_, _) | Op::Return(_) => break,

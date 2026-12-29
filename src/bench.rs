@@ -402,6 +402,13 @@ mod tests {
         for &(name, expected, src) in CASES {
             assert!(names.insert(name) && sources.insert(src));
             valid += usize::from(matches!(expected, Expected::Value(_)));
+            let policy = cases::policy(name);
+            let plain = evaluate(src, &policy, false, false);
+            let traced = evaluate(src, &policy, false, true);
+            assert_eq!(
+                plain.outcome, traced.outcome,
+                "verification differed for {name}"
+            );
             assert_eq!(
                 label(&evaluate(src, &cases::policy(name), true, false)),
                 expected.label(),

@@ -9,21 +9,28 @@ fn same(a: &Report, b: &Report) {
 fn bulk_steps_agree_with_single_stepping() {
     for src in [
         "while true{}return 0;",
+        "let i=4;while i>0 { i=i-1; } return i;",
+        "let i=0;while i<2 {for j in -3..2 {} i=i+1;}return i;",
+        "fn f(x:i64)->i64{while x>0{x=x-1;}return x;}return f(3)+f(2);",
+        "let x=0;while x<10 {x=x+1;if x==4{return x;}}return 0;",
         "let i=10;while i>0{i=i*1;}return i;",
         "for i in -3..20 {} return 1;",
         "for i in -9223372036854775808..9223372036854775807{}return 1;",
     ] {
         let mut fast = Engine::new(Backend::Interpreter);
         let mut single = Engine::new(Backend::Interpreter);
+        #[cfg(feature = "jit")]
+        let mut native = Engine::new(Backend::Jit);
         for fuel in 0..121 {
             let policy = Policy {
                 max_fuel: fuel,
                 ..Policy::default()
             };
-            same(
-                &fast.evaluate(src, &policy, true, false),
-                &single.evaluate(src, &policy, true, true),
-            );
+            let expected = single.evaluate(src, &policy, true, true);
+            assert!(expected.exec_us.is_some(), "{src}");
+            same(&fast.evaluate(src, &policy, true, false), &expected);
+            #[cfg(feature = "jit")]
+            same(&native.evaluate(src, &policy, true, false), &expected);
         }
     }
 }
@@ -135,5 +142,30 @@ fn addressable_arrays_are_zeroed_on_reuse() {
             r.outcome.err().map(|e| e.reason),
             Some("MemoryQuotaExceeded")
         );
+    }
+}
+
+#[cfg(feature = "jit")]
+#[test]
+fn multiple_native_pages_and_cache_replacement() {
+    use std::fmt::Write;
+    let mut src = String::from("fn f0(x:i64)->i64{return x+1;}");
+    for i in 1..48 {
+        assert!(write!(src, "fn f{i}(x:i64)->i64{{return f{}(x)+1;}}", i - 1).is_ok());
+    }
+    let mut jit = Engine::new(Backend::Jit);
+    for i in [1, 2, 3, 1] {
+        let program = format!("{src} return f47({i});");
+        let p = Policy::default();
+        let expected = neurovm::evaluate(&program, &p, true, false);
+        assert_eq!(expected.outcome, Ok(Some(neurovm::vm::Value::Int(i + 48))));
+        let result = jit.evaluate(&program, &p, true, false);
+        assert!(result.compile_us.is_some());
+        same(&result, &expected);
+        let tighter = Policy { max_depth: 5, ..p };
+        let r = jit.evaluate(&program, &tighter, true, false);
+        assert!(r.compile_us.is_none());
+        same(&r, &neurovm::evaluate(&program, &tighter, true, false));
+        assert_eq!(r.outcome.err().map(|e| e.reason), Some("DepthExceeded"));
     }
 }
