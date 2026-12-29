@@ -14,47 +14,75 @@ pub fn value(v: Value) -> String {
         Value::Bool(b) => b.to_string(),
     }
 }
-fn number(v: Option<f64>) -> String {
-    v.map_or_else(|| "null".into(), |x| format!("{x:.3}"))
+struct DurationUs(Option<f64>);
+impl std::fmt::Display for DurationUs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.0 {
+            Some(v) => write!(f, "{v:.3}"),
+            None => f.write_str("null"),
+        }
+    }
+}
+
+pub struct Receipt<'a>(pub &'a Report);
+impl std::fmt::Display for Receipt<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let r = self.0;
+        let status = match &r.outcome {
+            Ok(Some(_)) => "executed",
+            Ok(None) => "verified",
+            Err(_) if r.exec_us.is_some() => "trapped",
+            Err(_) => "rejected",
+        };
+        write!(
+            f,
+            r#"{{"backend":"{}","compile_us":{},"status":"{status}","result":"#,
+            r.backend.name(),
+            DurationUs(r.compile_us)
+        )?;
+        match &r.outcome {
+            Ok(Some(Value::Int(i))) => write!(f, "{i}")?,
+            Ok(Some(Value::Float(v))) => write!(f, "{v:?}")?,
+            Ok(Some(Value::Bool(b))) => write!(f, "{b}")?,
+            _ => f.write_str("null")?,
+        }
+        f.write_str(r#","diagnostic":"#)?;
+        if let Err(e) = &r.outcome {
+            write!(
+                f,
+                r#"{{"line":{},"reason":{},"register":"#,
+                e.line,
+                quote(e.reason)
+            )?;
+            if let Some(reg) = e.register {
+                write!(f, "{reg}")?;
+            } else {
+                f.write_str("null")?;
+            }
+            f.write_str(r#","abstract_interval":"#)?;
+            if let Some(s) = &e.abstract_interval {
+                f.write_str(&quote(s))?;
+            } else {
+                f.write_str("null")?;
+            }
+            write!(f, r#","detail":{}}}"#, quote(&e.detail))?;
+        } else {
+            f.write_str("null")?;
+        }
+        write!(
+            f,
+            r#","fuel_used":{},"peak_mem_bytes":{},"verify_us":{:.3},"exec_us":{},"elapsed_us":{:.3},"elapsed_ms":{:.6}}}"#,
+            r.stats.fuel_used,
+            r.stats.peak_mem_bytes,
+            r.verify_us,
+            DurationUs(r.exec_us),
+            r.elapsed_us,
+            r.elapsed_us / 1000.0
+        )
+    }
 }
 pub fn receipt(r: &Report) -> String {
-    let mut result = "null".to_string();
-    let mut diag = "null".to_string();
-    let status = match &r.outcome {
-        Ok(Some(v)) => {
-            result = value(*v);
-            "executed"
-        }
-        Ok(None) => "verified",
-        Err(e) => {
-            diag = format!(
-                r#"{{"line":{},"reason":{},"register":{},"abstract_interval":{},"detail":{}}}"#,
-                e.line,
-                quote(e.reason),
-                e.register.map_or_else(|| "null".into(), |x| x.to_string()),
-                e.abstract_interval
-                    .as_deref()
-                    .map_or_else(|| "null".into(), quote),
-                quote(&e.detail)
-            );
-            if r.exec_us.is_some() {
-                "trapped"
-            } else {
-                "rejected"
-            }
-        }
-    };
-    format!(
-        r#"{{"backend":"{}","compile_us":{},"status":"{status}","result":{result},"diagnostic":{diag},"fuel_used":{},"peak_mem_bytes":{},"verify_us":{:.3},"exec_us":{},"elapsed_us":{:.3},"elapsed_ms":{:.6}}}"#,
-        r.backend.name(),
-        number(r.compile_us),
-        r.stats.fuel_used,
-        r.stats.peak_mem_bytes,
-        r.verify_us,
-        number(r.exec_us),
-        r.elapsed_us,
-        r.elapsed_us / 1000.0
-    )
+    Receipt(r).to_string()
 }
 const HELP: &str = "neurovm verify|run|inspect FILE [--fuel N] [--mem-kb N] [--max-depth N]
     [--backend interpreter|jit|cranelift] [--strict-bounded-loops] [--deny-sin] [--trace] [--json]

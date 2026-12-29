@@ -1,7 +1,8 @@
 //! Bounded JSON decoder. Retain exact number spellings to round-trip RPC IDs.
 use std::{collections::BTreeMap, fmt::Write};
 pub fn quote(s: &str) -> String {
-    let mut out = String::from("\"");
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
     for c in s.chars() {
         match c {
             '"' => out.push_str("\\\""),
@@ -85,7 +86,17 @@ impl Parser<'_> {
         if !self.take("\"") {
             return None;
         }
-        let mut s = String::new();
+        // Only ASCII delimiters can end a span, so both splits are UTF-8 boundaries.
+        let end = self
+            .rest
+            .bytes()
+            .position(|b| b < 0x20 || b == b'"' || b == b'\\')?;
+        let (span, tail) = self.rest.split_at(end);
+        self.rest = tail;
+        if self.take("\"") {
+            return Some(span.to_owned());
+        }
+        let mut s = span.to_owned();
         loop {
             let c = match self.next()? {
                 '"' => return Some(s),
@@ -209,6 +220,8 @@ mod tests {
             "-.2",
             "1e+",
             "[[]",
+            "\"🦀raw\nline\"",
+            "{\"abc\":1,\"a\\u0062c\":2}",
         ] {
             assert!(parse(s).is_none())
         }

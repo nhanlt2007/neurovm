@@ -20,6 +20,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let mut packet = Vec::with_capacity(2048);
     let mut results = Vec::with_capacity(42 * 112);
+    let mut line = String::with_capacity(512);
     let launched = Instant::now();
     let mut child = Command::new(binary)
         .args(["ipc", "--backend", "jit", "--fuel", "600000"])
@@ -51,7 +52,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             packet.extend_from_slice(source.as_bytes());
             stdin.write_all(&packet)?;
             stdin.flush()?;
-            let mut line = String::with_capacity(512);
+            line.clear();
             (&mut reader).take(65537).read_line(&mut line)?;
             if !line.ends_with('\n') || line.len() > 65536 {
                 return Err("bad response frame".into());
@@ -73,7 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if results.is_empty() {
                 first = launched.elapsed().as_nanos()
             }
-            results.push((ns, line));
+            results.push((ns, line.clone()));
         }
     }
     drop(stdin);
