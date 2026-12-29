@@ -407,6 +407,11 @@ impl Native {
         if !optimize && !trace && p.functions().iter().all(|f| f.code.len() <= 4096) {
             return Self::baseline(p, code);
         }
+        Self::optimizing(p, code, trace)
+    }
+    // Avoid touching the optimizing compiler's stack frame in baseline mode.
+    #[inline(never)]
+    fn optimizing(p: &Program, code: &crate::vm::Executable, trace: bool) -> Result<Self> {
         let builder = JITBuilder::with_flags(
             &[("opt_level", "speed"), ("enable_verifier", "true")],
             default_libcall_names(),

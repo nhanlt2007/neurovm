@@ -59,6 +59,12 @@ def references():
     return results
 
 
+def percentiles(samples, field):
+    values=sorted(row[field] for row in samples)
+    n=len(values)
+    return {"n":n, **{f"p{p}":values[math.ceil(n*p/100)-1] for p in (50,95,99)}}
+
+
 def verify(binary,backend,report,files,expected):
     assert report["backend"]==backend and report["version"]=="0.5.0"
     assert report["jit_feature"]==(binary==FULL) and not report["debug_assertions"]
@@ -114,8 +120,7 @@ def verify(binary,backend,report,files,expected):
     for key,field in [("cli_first_us","elapsed_us"),("cli_compile_us","compile_us"),
                       ("cli_verify_us","verify_us"),("cli_exec_us","exec_us"),
                       ("cli_wall_us","wall_us")]:
-        values=sorted(row[field] for row in samples)
-        report[key]={"n":26, **{f"p{p}":values[math.ceil(26*p/100)-1] for p in (50,95,99)}}
+        report[key]=percentiles(samples,field)
     print(backend, "fresh CLI, evaluation", report["cli_first_us"], "wall", report["cli_wall_us"])
     for key,n in [("cold_us",4242),("cold_executed_us",2626),("compile_us",2626),("first_pass_us",42)]:
         v=report[key]
@@ -148,6 +153,19 @@ def main():
     facts=verify(FULL,"interpreter",full,files,expected)
     assert verify(FULL,"jit",full["jit"],files,expected)==facts
     assert verify(LITE,"interpreter",lite,files,expected)==facts
+    # Keep the original one-pass numbers immutable. Nine more complete
+    # passes run in distinct processes and must match the same oracle.
+    jit=full["jit"]
+    pooled=list(jit["cli_samples"])
+    for _ in range(9):
+        repeat=jit.copy()
+        assert verify(FULL,"jit",repeat,files,expected)==facts
+        pooled.extend(repeat["cli_samples"])
+    assert len(pooled)==260
+    jit["cli_repeated"]={"passes":10,"samples":pooled,
+                         **{k:percentiles(pooled,k) for k in
+                            ("elapsed_us","wall_us","verify_us","compile_us","exec_us")}}
+    print("JIT across 10 fresh-process passes",jit["cli_repeated"]["elapsed_us"])
     assert all(sha(b.read_bytes())==v for b,v in digests.items())
     ext=".exe" if os.name=="nt" else ""
     data={"neurovm"+ext:FULL.read_bytes(),"interpreter/neurovm"+ext:LITE.read_bytes(),

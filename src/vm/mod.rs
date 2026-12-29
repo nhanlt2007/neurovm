@@ -32,6 +32,10 @@ struct Chunk {
 }
 pub(crate) fn layout(f: &Function) -> (Vec<(u64, u32)>, u64, u64) {
     let mut words = f.types.len() as u64;
+    // No array instruction is structurally valid without an array register.
+    if !f.types.iter().any(|t| matches!(t, Type::Array(_))) {
+        return (Vec::new(), words, words);
+    }
     let arrays = f
         .types
         .iter()

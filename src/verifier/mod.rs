@@ -148,20 +148,27 @@ fn branch(f: &Function, pc: usize, edge: usize, s: &mut [Range]) -> bool {
 // the instruction-register product before reserving storage.
 struct States {
     width: usize,
-    offsets: Vec<Option<usize>>,
+    offsets: Vec<u32>,
     values: Vec<Range>,
 }
 impl States {
     fn get(&self, pc: usize) -> Option<&[Range]> {
-        let start = self.offsets[pc]?;
+        let start = self.offsets[pc];
+        if start == u32::MAX {
+            return None;
+        }
+        let start = start as usize;
         Some(&self.values[start..start + self.width])
     }
     fn merge(&mut self, pc: usize, next: &[Range], types: &[Type], widen: bool) -> bool {
-        let Some(start) = self.offsets[pc] else {
-            self.offsets[pc] = Some(self.values.len());
+        let index = self.offsets[pc];
+        if index == u32::MAX {
+            // analyze bounds the whole arena to one million elements.
+            self.offsets[pc] = self.values.len() as u32;
             self.values.extend_from_slice(next);
             return true;
-        };
+        }
+        let start = index as usize;
         let mut changed = false;
         let old = &mut self.values[start..start + self.width];
         for ((a, &b), ty) in old.iter_mut().zip(next).zip(types) {
@@ -210,11 +217,22 @@ fn analyze(
     if n * width > 1_000_000 {
         return Err(limit());
     }
-    let mut out: Vec<_> = f
-        .types
-        .iter()
-        .map(|t| if *t == Type::Bool { BOOL } else { TOP })
-        .collect();
+    // Two scratch rows suffice for all transfers and edge refinements.
+    // Keep small rows on the stack and allocate a single spill for wide IR.
+    let mut local = [TOP; 64];
+    let mut spill;
+    let scratch = if 2 * width <= local.len() {
+        &mut local[..2 * width]
+    } else {
+        spill = vec![TOP; 2 * width];
+        &mut spill[..]
+    };
+    let (out, refined) = scratch.split_at_mut(width);
+    for (r, t) in out.iter_mut().zip(&f.types) {
+        if *t == Type::Bool {
+            *r = BOOL;
+        }
+    }
     // No joins or back edges: transfer once, with the same work charge.
     // The policy scan above still visits instructions after an early return.
     if trace.is_none()
@@ -225,7 +243,7 @@ fn analyze(
     {
         for i in &f.code {
             *budget = budget.checked_sub(width).ok_or_else(limit)?;
-            transfer(f, i, &mut out)?;
+            transfer(f, i, out)?;
             if matches!(i.op, Op::Return(_)) {
                 break;
             }
@@ -234,13 +252,13 @@ fn analyze(
     }
     let mut states = States {
         width,
-        offsets: vec![None; n],
+        offsets: vec![u32::MAX; n],
         values: Vec::with_capacity(n * width),
     };
-    states.merge(0, &out, &f.types, false);
+    states.merge(0, out, &f.types, false);
     let mut queued = vec![false; n];
     let mut work = VecDeque::from([0]);
-    let mut refined = vec![TOP; width];
+
     let mut saw_fault = false;
     while let Some(pc) = work.pop_front() {
         *budget = budget.checked_sub(width).ok_or_else(limit)?;
@@ -252,20 +270,20 @@ fn analyze(
         let i = &f.code[pc];
         // A certain trap has no normal successor. Later inputs may widen
         // the state, so defer diagnostics until convergence.
-        if transfer(f, i, &mut out).is_err() {
+        if transfer(f, i, out).is_err() {
             saw_fault = true;
             continue;
         }
         for (edge, target) in i.op.successors(pc).into_iter().enumerate() {
             let Some(t) = target else { continue };
             let next = if matches!(i.op, Op::Branch(..)) {
-                refined.copy_from_slice(&out);
-                if !branch(f, pc, edge, &mut refined) {
+                refined.copy_from_slice(out);
+                if !branch(f, pc, edge, refined) {
                     continue;
                 }
-                &refined
+                &*refined
             } else {
-                &out
+                &*out
             };
             if states.merge(t, next, &f.types, t <= pc) && !queued[t] {
                 queued[t] = true;
@@ -279,6 +297,17 @@ fn analyze(
     if !saw_fault && trace.is_none() {
         return Ok(());
     }
+    finish(f, trace, &states, out)
+}
+// Keep formatting and the deferred diagnostic replay out of the common
+// path. Both still use converged states in source order.
+#[inline(never)]
+fn finish(
+    f: &Function,
+    trace: &mut Option<String>,
+    states: &States,
+    out: &mut [Range],
+) -> Result<()> {
     const TRUNCATED: &str = "[trace truncated]\n";
     let mut tracing = trace.as_ref().is_some_and(|s| !s.ends_with(TRUNCATED));
     for (pc, i) in f.code.iter().enumerate() {
@@ -330,7 +359,7 @@ fn analyze(
         }
         if let Some(s) = state {
             out.copy_from_slice(s);
-            transfer(f, i, &mut out)?
+            transfer(f, i, out)?
         }
     }
     Ok(())

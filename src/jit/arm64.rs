@@ -9,12 +9,20 @@ fn off(r: Reg) -> u32 {
     u32::from(r) * 8
 }
 fn literal(a: &mut Asm, value: u64) {
-    dynasm!(a; .arch aarch64
-        ; movz x6, #(value & 65535) as u32
-        ; movk x6, #((value >> 16) & 65535) as u32, LSL #16
-        ; movk x6, #((value >> 32) & 65535) as u32, LSL #32
-        ; movk x6, #(value >> 48) as u32, LSL #48
-    );
+    // MOVZ initializes all four lanes. Only patch nonzero upper lanes.
+    dynasm!(a; .arch aarch64; movz x6, #(value & 65535) as u32);
+    if value >> 16 == 0 {
+        return;
+    }
+    if value & 0xffff_0000 != 0 {
+        dynasm!(a; .arch aarch64; movk x6, #((value >> 16) & 65535) as u32, LSL #16);
+    }
+    if value & 0xffff_0000_0000 != 0 {
+        dynasm!(a; .arch aarch64; movk x6, #((value >> 32) & 65535) as u32, LSL #32);
+    }
+    if value >> 48 != 0 {
+        dynasm!(a; .arch aarch64; movk x6, #(value >> 48) as u32, LSL #48);
+    }
 }
 pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
     use Bin::*;

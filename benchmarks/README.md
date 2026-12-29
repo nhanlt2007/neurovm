@@ -39,6 +39,8 @@ The top level describes the selected backend, or the interpreter when both run. 
 - Release checks also report `cli_compile_us` and `cli_first_us` from 26 separate CLI processes, one per executable input. These use the same internal timers. At this sample size p99 is the maximum. No latency samples are discarded.
 - Starting with v0.5.0, `cli_samples` retains all 26 per-program receipts' timing fields. `cli_first_us` still starts at source parsing, includes policy validation, compilation and execution or trap, and ends before receipt formatting. The control process additionally records `cli_wall_us` with a monotonic clock around the subprocess call. This includes process creation, reading the input, capturing stdout/stderr and waiting for exit. It includes host harness overhead. A fresh process does not imply an empty OS file cache. The four CLI phase/total distributions and wall time can be recomputed from these samples.
 
+The release checker preserves the original first pass for comparison. It also launches nine additional full JIT passes with the same order, fuel, exit-code checks and independent reference values. `jit.cli_repeated` pools all ten passes, including the first, with 260 executable observations. Each observation uses a new process. The raw samples are in pass order. The 16 static rejections per pass remain part of the correctness checks.
+
 Run from the repository root on a 64-bit target with Rust 1.98+ and Python 3.10+ for the independent release check. On Windows add `.exe` to both executable paths.
 
 ```sh

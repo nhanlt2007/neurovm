@@ -41,6 +41,10 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
         }
         dynasm!(a; .arch x64; test r10,r10; jz =>empty; dec r10);
         match inst.op {
+            // An immediate memory store sign-extends its i32 operand.
+            Op::Const(d, v) if i32::try_from(v as i64).is_ok() => {
+                dynasm!(a; .arch x64; mov QWORD [rcx+off(d)],v as i32)
+            }
             Op::Const(d, v) => dynasm!(a; .arch x64; mov rax,QWORD v as i64; mov [rcx+off(d)],rax),
             Op::Copy(d, x) => dynasm!(a; .arch x64; mov rax,[rcx+off(x)]; mov [rcx+off(d)],rax),
             Op::Binary(d, op, x, y) => {

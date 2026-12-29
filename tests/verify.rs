@@ -162,3 +162,15 @@ fn streaming_parser_keeps_scope_and_eof_checks() {
     let src = "let a=1;let b=2;let c=3;let d=4;let e=5;if true{let a=9;e=a;}return a+b+c+d+e;";
     assert_eq!(run(src), Ok(Some(neurovm::vm::Value::Int(19))));
 }
+
+#[test]
+fn edge_refinement_matches_across_scratch_sizes() {
+    for n in 9..20 {
+        let body = "x=x+1;".repeat(n);
+        let src = format!("let x=0; {body} if x=={n} {{return 1;}} return 1/0;");
+        let p = Policy::default();
+        let plain = evaluate(&src, &p, true, false);
+        assert_eq!(plain.outcome, Ok(Some(Value::Int(1))));
+        assert_eq!(plain.outcome, evaluate(&src, &p, true, true).outcome);
+    }
+}

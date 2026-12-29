@@ -169,3 +169,28 @@ fn multiple_native_pages_and_cache_replacement() {
         assert_eq!(r.outcome.err().map(|e| e.reason), Some("DepthExceeded"));
     }
 }
+
+#[cfg(feature = "jit")]
+#[test]
+fn native_constants_cover_signed_immediates_and_sparse_lanes() {
+    let mut jit = Engine::new(Backend::Jit);
+    let policy = Policy::default();
+    for n in [
+        0,
+        65535,
+        65536,
+        i32::MAX as i64,
+        i32::MAX as i64 + 1,
+        i32::MIN as i64,
+        i32::MIN as i64 - 1,
+        0x1234_0000_5678_0000,
+        0x0000_1234_0000_abcd,
+        i64::MIN,
+        i64::MAX,
+    ] {
+        let src = format!("return {n};");
+        let r = jit.evaluate(&src, &policy, true, false);
+        assert_eq!(r.outcome, Ok(Some(neurovm::vm::Value::Int(n))));
+        same(&r, &neurovm::evaluate(&src, &policy, true, false));
+    }
+}
