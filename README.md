@@ -167,40 +167,40 @@ A separate Rust client used private Unix socket pairs on this Mac and timed the 
 
 | Client measurement (µs) | Samples | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |
-| IPC first pass | 26 | 27.041 | 277.958 | 3003.166 |
-| IPC repeated programs | 2626 | 8.333 | 17.375 | 216.125 |
-| IPC forced compilation | 260 | 19.208 | 43.750 | 249.333 |
-| Pipe control repeated | 2626 | 15.667 | 98.250 | 405.750 |
-| Pipe control forced compilation | 260 | 30.959 | 70.958 | 119.334 |
-| CLI launch through exit | 260 | 5731.625 | 7401.459 | 8479.833 |
+| IPC first pass | 26 | 28.375 | 100.750 | 2872.250 |
+| IPC repeated programs | 2626 | 10.958 | 19.334 | 50.000 |
+| IPC forced compilation | 260 | 23.917 | 34.542 | 83.209 |
+| Pipe control repeated | 2626 | 16.666 | 382.542 | 997.709 |
+| Pipe control forced compilation | 260 | 76.833 | 433.083 | 814.583 |
+| CLI launch through exit | 260 | 7101.083 | 9724.625 | 11761.958 |
 
-Starting the IPC child and receiving the first decoded receipt took 3510.750 µs locally.
+Starting the IPC child and receiving the first decoded receipt took 3368.667 µs locally.
 
 ### Local engine and CLI details
 
 | JIT first use (µs) | Samples | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |
-| Lowering and native compilation | 2626 | 3.000 | 4.125 | 5.875 |
-| Parse through first execution | 2626 | 8.250 | 13.042 | 15.500 |
-| Compilation per CLI process | 26 | 14.583 | 17.500 | 18.875 |
-| First evaluation per CLI process | 26 | 38.625 | 47.958 | 61.042 |
-| Parent launch through CLI exit | 26 | 5854.750 | 7237.792 | 8486.083 |
+| Lowering and native compilation | 2626 | 3.875 | 5.375 | 10.125 |
+| Parse through first execution | 2626 | 10.917 | 16.375 | 23.125 |
+| Compilation per CLI process | 26 | 16.458 | 20.583 | 21.208 |
+| First evaluation per CLI process | 26 | 45.209 | 65.833 | 68.792 |
+| Parent launch through CLI exit | 26 | 6881.916 | 8990.167 | 9724.625 |
 
 The last row includes process creation, file I/O, output capture and exit. The other rows use internal timers. Each of the 26 CLI observations comes from a separate process with one program and no warmup. At this sample size p99 is the slowest input. Warm samples include fresh parsing and verification with a one-entry code cache. Warm and all-case cold columns below include all 42 programs. Each column uses 4,242 evaluations per configuration.
 
 | Configuration | Warm p50 (µs) | Warm p95 (µs) | Warm p99 (µs) | Cold p95 (µs) | Cold p99 (µs) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interpreter-only build | 0.667 | 5.208 | 7.834 | 6.375 | 8.125 |
-| Default build, interpreter | 0.709 | 5.000 | 7.042 | 6.167 | 7.833 |
-| Default build, single-pass JIT | 0.708 | 4.084 | 6.208 | 11.708 | 14.375 |
+| Interpreter-only build | 0.792 | 5.375 | 7.875 | 7.167 | 8.250 |
+| Default build, interpreter | 0.792 | 6.917 | 9.667 | 8.500 | 10.291 |
+| Default build, single-pass JIT | 0.917 | 4.791 | 7.042 | 15.334 | 20.417 |
 
 These three extra workloads are separate from the 42-case score. Speedup divides default-build interpreter warm p50 by JIT warm p50.
 
 | Workload | Interpreter-only p50 (µs) | Interpreter p50 (µs) | JIT p50 (µs) | Speedup |
 | --- | ---: | ---: | ---: | ---: |
-| 2,048-term dot product | 152.167 | 140.000 | 18.750 | 7.47× |
-| Sieve below 512 | 47.375 | 46.833 | 9.167 | 5.11× |
-| 100 × 100 nested loops | 314.875 | 313.667 | 31.375 | 10.00× |
+| 2,048-term dot product | 217.584 | 158.500 | 22.500 | 7.04× |
+| Sieve below 512 | 62.333 | 51.125 | 12.166 | 4.20× |
+| 100 × 100 nested loops | 434.250 | 359.042 | 39.167 | 9.17× |
 
 Run `neurovm bench` to compare the interpreter and single-pass JIT. Use `neurovm bench --backend cranelift` to measure optimizing compilation separately. The [methodology](benchmarks/README.md) explains the independent binary checks, memory-case fuel policy and nearest-rank percentiles. Timings depend on the program and host. Tracing and optimizing compilation can cost substantially more.
 

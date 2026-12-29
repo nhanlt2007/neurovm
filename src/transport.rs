@@ -23,14 +23,17 @@ impl BurstReader {
         stream.set_nonblocking(true)?;
         Ok(Self {
             stream,
-            budget: budget.min(Duration::from_micros(64)),
+            budget: budget.min(Duration::from_micros(96)),
         })
     }
 }
 impl Read for BurstReader {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let started = Instant::now();
-        for _ in 0..128 {
+        // Space out syscalls as the wait grows. Repeated kernel entries
+        // can contend with a peer that is trying to enqueue a reply.
+        let mut pause = 4;
+        for _ in 0..96 {
             match self.stream.read(buf) {
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
                 other => return other,
@@ -38,9 +41,10 @@ impl Read for BurstReader {
             if started.elapsed() >= self.budget {
                 break;
             }
-            for _ in 0..8 {
+            for _ in 0..pause {
                 std::hint::spin_loop();
             }
+            pause = (pause * 2).min(48);
         }
         self.stream.set_nonblocking(false)?;
         let result = self.stream.read(buf);
@@ -58,7 +62,7 @@ pub fn spawn_pair(
     use std::{os::fd::OwnedFd, process::Stdio};
     let (tx, child_rx) = UnixStream::pair()?;
     let (child_tx, rx) = UnixStream::pair()?;
-    let reader = BurstReader::new(rx, Duration::from_micros(64))?;
+    let reader = BurstReader::new(rx, Duration::from_micros(96))?;
     let child = command
         .arg("--socket-pair")
         .stdin(Stdio::from(OwnedFd::from(child_rx)))
