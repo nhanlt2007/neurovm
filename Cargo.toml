@@ -1,6 +1,6 @@
 [package]
 name = "neurovm"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.98"
 license = "MIT"
@@ -17,7 +17,7 @@ panic = "deny"
 
 [features]
 default = ["jit"]
-jit = ["dep:dynasmrt", "dep:cranelift-codegen", "dep:cranelift-jit", "dep:cranelift-frontend", "dep:cranelift-module"]
+jit = ["dep:region", "dep:icache", "dep:dynasmrt", "dep:cranelift-codegen", "dep:cranelift-jit", "dep:cranelift-frontend", "dep:cranelift-module"]
 
 [dependencies]
 cranelift-codegen = { version = "=0.139.1", optional = true }
@@ -25,3 +25,7 @@ cranelift-frontend = { version = "=0.139.1", optional = true }
 cranelift-jit = { version = "=0.139.1", optional = true }
 cranelift-module = { version = "=0.139.1", optional = true }
 dynasmrt = { version = "=5.1.0", optional = true }
+
+# Same versions as Cranelift for the baseline compiler's private code pages.
+region = { version = "=3.0.2", optional = true }
+icache = { package = "wasmtime-internal-jit-icache-coherence", version = "=52.0.1", optional = true }

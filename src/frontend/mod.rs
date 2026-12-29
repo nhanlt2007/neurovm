@@ -5,10 +5,51 @@ use crate::{Error, Result, ir::*};
 use Type::*;
 use lexer::Token;
 use std::collections::BTreeMap;
-type Scope<'a> = BTreeMap<&'a str, (Reg, bool)>;
+// Most lexical scopes have only a few locals. Keep them inline and
+// promote to a tree at a fixed threshold, bounding lookup work on large inputs.
+type Binding<'a> = (&'a str, (Reg, bool));
+enum Scope<'a> {
+    Small([Binding<'a>; 4]),
+    Tree(BTreeMap<&'a str, (Reg, bool)>),
+}
+impl<'a> Scope<'a> {
+    fn new() -> Self {
+        Self::Small([("", (0, false)); 4])
+    }
+    fn insert(&mut self, name: &'a str, binding: (Reg, bool)) -> Option<(Reg, bool)> {
+        match self {
+            Self::Tree(tree) => tree.insert(name, binding),
+            Self::Small(locals) => {
+                for slot in locals.iter_mut() {
+                    if slot.0 == name {
+                        return Some(slot.1);
+                    }
+                    // The parser never accepts an empty identifier.
+                    if slot.0.is_empty() {
+                        *slot = (name, binding);
+                        return None;
+                    }
+                }
+                let mut tree = BTreeMap::from(*locals);
+                let old = tree.insert(name, binding);
+                *self = Self::Tree(tree);
+                old
+            }
+        }
+    }
+    fn get(&self, name: &str) -> Option<&(Reg, bool)> {
+        match self {
+            Self::Tree(tree) => tree.get(name),
+            Self::Small(locals) => locals
+                .iter()
+                .find(|entry| entry.0 == name)
+                .map(|entry| &entry.1),
+        }
+    }
+}
 struct Parser<'a> {
-    tokens: Vec<Token<'a>>,
-    pos: usize,
+    token: Token<'a>,
+    lexer: lexer::Lexer<'a>,
     depth: usize,
     main_type: Option<Type>,
     functions: Vec<Function>,
@@ -27,9 +68,10 @@ fn function(name: &str) -> Function {
     }
 }
 pub fn parse(source: &str) -> Result<Program> {
+    let mut lexer = lexer::Lexer::new(source)?;
     let mut p = Parser {
-        tokens: lexer::lex(source)?,
-        pos: 0,
+        token: lexer.next(),
+        lexer,
         depth: 0,
         main_type: None,
         functions: vec![function("main")],
@@ -40,7 +82,7 @@ pub fn parse(source: &str) -> Result<Program> {
         p.definition()?
     }
     p.block(true)?;
-    if p.s() != "" {
+    if p.lexer.unterminated || p.s() != "" {
         return Err(p.err("unexpected trailing input"));
     }
     Ok(Program {
@@ -55,17 +97,25 @@ impl<'a> Parser<'a> {
         &mut self.functions[self.id]
     }
     fn s(&self) -> &'a str {
-        self.tokens[self.pos].s
+        self.token.s
     }
     fn line(&self) -> usize {
-        self.tokens[self.pos].line
+        self.token.line
     }
     fn err(&self, msg: &str) -> Error {
-        Error::new(self.line(), "Syntax", msg)
+        Error::new(
+            self.line(),
+            "Syntax",
+            if self.lexer.unterminated {
+                "unterminated string"
+            } else {
+                msg
+            },
+        )
     }
     fn eat(&mut self, t: &str) -> bool {
         if self.s() == t {
-            self.pos += 1;
+            self.token = self.lexer.next();
             true
         } else {
             false
@@ -99,7 +149,7 @@ impl<'a> Parser<'a> {
         {
             return Err(self.err("expected identifier"));
         }
-        self.pos += 1;
+        self.token = self.lexer.next();
         Ok(s)
     }
     fn scalar(&mut self) -> Result<Type> {
@@ -247,7 +297,7 @@ impl<'a> Parser<'a> {
                         .s()
                         .parse::<u32>()
                         .map_err(|_| self.err("expected array length"))?;
-                    self.pos += 1;
+                    self.token = self.lexer.next();
                     self.need(")")?;
                     self.fm().array_words += u64::from(len);
                     let r = self.reg(Array(len))?;
@@ -375,7 +425,7 @@ impl<'a> Parser<'a> {
                 break;
             }
             let l = self.line();
-            self.pos += 1;
+            self.token = self.lexer.next();
             let b = self.expr(prec + 1)?;
             let t = self.ty(a);
             self.check(b, t)?;
@@ -411,8 +461,14 @@ impl<'a> Parser<'a> {
         let neg = self.eat("-");
         let s = self.s();
         if s.starts_with(|c: char| c.is_ascii_digit()) {
-            self.pos += 1;
-            let num = if neg { format!("-{s}") } else { s.into() };
+            self.token = self.lexer.next();
+            let signed;
+            let num = if neg {
+                signed = format!("-{s}");
+                signed.as_str()
+            } else {
+                s
+            };
             if s.contains('.') {
                 let f = num
                     .parse::<f64>()
@@ -445,7 +501,7 @@ impl<'a> Parser<'a> {
                 .strip_prefix('"')
                 .and_then(|s| s.strip_suffix('"'))
                 .ok_or_else(|| self.err("expected capability name"))?;
-            self.pos += 1;
+            self.token = self.lexer.next();
             self.need(",")?;
             let x = self.expr(0)?;
             self.need(")")?;
@@ -465,7 +521,7 @@ impl<'a> Parser<'a> {
                 .filter(|i| *i != 0)
                 .ok_or_else(|| self.err("unknown function"))?;
             let count = self.functions[id].params;
-            let mut args = vec![];
+            let mut args = Vec::with_capacity(count);
             for k in 0..count {
                 if k != 0 {
                     self.need(",")?

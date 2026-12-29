@@ -19,7 +19,13 @@ fn literal(a: &mut Asm, value: u64) {
 pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
     use Bin::*;
     let n = f.code.len();
-    let mut a = Asm::new_with_capacity(0, 128 + 48 * n, 1, 8, n, 8 + 2 * n, n + 1);
+    let mut a = Asm::new_with_capacity(0, 128 + 48 * n, 0, 0, n + 8, 0, 16 + 2 * n);
+    let finish = a.new_dynamic_label();
+    let empty = a.new_dynamic_label();
+    let bounds = a.new_dynamic_label();
+    let divzero = a.new_dynamic_label();
+    let overflow = a.new_dynamic_label();
+    let invalid = a.new_dynamic_label();
     let labels: Vec<_> = f.code.iter().map(|_| a.new_dynamic_label()).collect();
     // BTI c is a hint on machines without branch target identification.
     dynasm!(a; .arch aarch64; hint #34; ldr x3,[x1]; cbz x2,=>labels[0]);
@@ -28,14 +34,14 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
             dynasm!(a; .arch aarch64; cmp x2,#resume as u32; b.eq =>labels[resume]);
         }
     }
-    dynasm!(a; .arch aarch64; b ->invalid);
+    dynasm!(a; .arch aarch64; b =>invalid);
     for (pc, inst) in f.code.iter().enumerate() {
         dynasm!(a; .arch aarch64; =>labels[pc]; movz x2,#pc as u32);
         if matches!(inst.op, Op::Return(_)) || baseline_exit(f, pc).is_some() {
-            dynasm!(a; .arch aarch64; b ->finish);
+            dynasm!(a; .arch aarch64; b =>finish);
             continue;
         }
-        dynasm!(a; .arch aarch64; cbz x3,->empty; sub x3,x3,#1);
+        dynasm!(a; .arch aarch64; cbz x3,=>empty; sub x3,x3,#1);
         match inst.op {
             Op::Const(d, v) => {
                 literal(&mut a, v);
@@ -51,7 +57,7 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
                         Sub => dynasm!(a; .arch aarch64; fsub d0,d0,d1),
                         Mul => dynasm!(a; .arch aarch64; fmul d0,d0,d1),
                         Div => {
-                            dynasm!(a; .arch aarch64; fcmp d1,#0.0; b.eq ->divzero; fdiv d0,d0,d1)
+                            dynasm!(a; .arch aarch64; fcmp d1,#0.0; b.eq =>divzero; fdiv d0,d0,d1)
                         }
                         _ => {
                             dynasm!(a; .arch aarch64; fcmp d0,d1);
@@ -60,23 +66,24 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
                             continue;
                         }
                     }
-                    dynasm!(a; .arch aarch64; fmov x4,d0; ubfx x6,x4,#52,#11; cmp x6,#2047; b.eq ->overflow);
+                    dynasm!(a; .arch aarch64; fmov x4,d0; ubfx x6,x4,#52,#11; cmp x6,#2047; b.eq =>overflow);
                 } else {
                     match op {
-                        Add => dynasm!(a; .arch aarch64; adds x4,x4,x5; b.vs ->overflow),
-                        Sub => dynasm!(a; .arch aarch64; subs x4,x4,x5; b.vs ->overflow),
+                        Add => dynasm!(a; .arch aarch64; adds x4,x4,x5; b.vs =>overflow),
+                        Sub => dynasm!(a; .arch aarch64; subs x4,x4,x5; b.vs =>overflow),
                         Mul => {
-                            dynasm!(a; .arch aarch64; smulh x6,x4,x5; mul x4,x4,x5; cmp x6,x4,ASR #63; b.ne ->overflow)
+                            dynasm!(a; .arch aarch64; smulh x6,x4,x5; mul x4,x4,x5; cmp x6,x4,ASR #63; b.ne =>overflow)
                         }
                         Div | Rem => {
+                            let safe = a.new_dynamic_label();
                             dynasm!(a; .arch aarch64
-                                ; cbz x5,->divzero
+                                ; cbz x5,=>divzero
                                 ; cmn x5,#1
-                                ; b.ne >safe
+                                ; b.ne =>safe
                                 ; movz x6,#32768,LSL #48
                                 ; cmp x4,x6
-                                ; b.eq ->overflow
-                                ; safe:
+                                ; b.eq =>overflow
+                                ; =>safe
                                 ; sdiv x6,x4,x5
                             );
                             if op == Div {
@@ -98,7 +105,7 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
             Op::Load(v, arr, i) | Op::Store(arr, i, v) => {
                 let (base, n) = layout[arr as usize];
                 literal(&mut a, u64::from(n));
-                dynasm!(a; .arch aarch64; ldr x4,[x0,#off(i)]; cmp x4,x6; b.hs ->bounds);
+                dynasm!(a; .arch aarch64; ldr x4,[x0,#off(i)]; cmp x4,x6; b.hs =>bounds);
                 literal(&mut a, base);
                 dynasm!(a; .arch aarch64; add x4,x4,x6);
                 if matches!(inst.op, Op::Load(..)) {
@@ -113,12 +120,12 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
         }
     }
     dynasm!(a; .arch aarch64
-        ; ->invalid:; movz x2,#INVALID as u32,LSL #32; b ->finish
-        ; ->empty:; movk x2,#FUEL as u32,LSL #32; b ->finish
-        ; ->bounds:; movk x2,#OOB as u32,LSL #32; b ->finish
-        ; ->divzero:; movk x2,#DIV as u32,LSL #32; b ->finish
-        ; ->overflow:; movk x2,#OVER as u32,LSL #32
-        ; ->finish:; str x3,[x1]; mov x0,x2; ret
+        ; =>invalid; movz x2,#INVALID as u32,LSL #32; b =>finish
+        ; =>empty; movk x2,#FUEL as u32,LSL #32; b =>finish
+        ; =>bounds; movk x2,#OOB as u32,LSL #32; b =>finish
+        ; =>divzero; movk x2,#DIV as u32,LSL #32; b =>finish
+        ; =>overflow; movk x2,#OVER as u32,LSL #32
+        ; =>finish; str x3,[x1]; mov x0,x2; ret
     );
     a.finalize().map_err(fail)
 }

@@ -144,3 +144,21 @@ fn trace_size_does_not_change_verdict() {
             .is_some_and(|s| s.len() <= 1_000_000 && s.ends_with("[trace truncated]\n"))
     );
 }
+
+#[test]
+fn streaming_parser_keeps_scope_and_eof_checks() {
+    let p = neurovm::Policy::default();
+    let run = |s: &str| neurovm::evaluate(s, &p, true, false).outcome;
+    for source in [
+        "let a=0;let b=1;let c=2;let d=3;let a=5;return a;",
+        "let a=0;let b=1;let c=2;let d=3;let e=4;let a=5;return a;",
+        "if true {let t=7;}return t;",
+        "return 1; \"unterminated",
+        "return 1; // ok\n\"unterminated",
+        "return cap_call(\"math.sin",
+    ] {
+        assert!(run(source).is_err(), "{source}");
+    }
+    let src = "let a=1;let b=2;let c=3;let d=4;let e=5;if true{let a=9;e=a;}return a+b+c+d+e;";
+    assert_eq!(run(src), Ok(Some(neurovm::vm::Value::Int(19))));
+}

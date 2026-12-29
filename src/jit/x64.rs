@@ -12,7 +12,13 @@ fn off(r: Reg) -> i32 {
 pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
     use Bin::*;
     let n = f.code.len();
-    let mut a = Asm::new_with_capacity(0, 128 + 48 * n, 1, 8, n, 8 + 2 * n, n + 1);
+    let mut a = Asm::new_with_capacity(0, 128 + 48 * n, 0, 0, n + 8, 0, 16 + 2 * n);
+    let finish = a.new_dynamic_label();
+    let empty = a.new_dynamic_label();
+    let bounds = a.new_dynamic_label();
+    let divzero = a.new_dynamic_label();
+    let overflow = a.new_dynamic_label();
+    let error = a.new_dynamic_label();
     let labels: Vec<_> = f.code.iter().map(|_| a.new_dynamic_label()).collect();
     // ENDBR64 (also a no-op on CPUs without CET).
     dynasm!(a; .arch x64; .bytes [0xf3,0x0f,0x1e,0xfa]);
@@ -26,14 +32,14 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
             dynasm!(a; .arch x64; cmp r8,resume as i32; je =>labels[resume]);
         }
     }
-    dynasm!(a; .arch x64; mov r8,QWORD INVALID<<32; jmp ->finish);
+    dynasm!(a; .arch x64; mov r8,QWORD INVALID<<32; jmp =>finish);
     for (pc, inst) in f.code.iter().enumerate() {
         dynasm!(a; .arch x64; =>labels[pc]; mov r8d,pc as i32);
         if matches!(inst.op, Op::Return(_)) || baseline_exit(f, pc).is_some() {
-            dynasm!(a; .arch x64; jmp ->finish);
+            dynasm!(a; .arch x64; jmp =>finish);
             continue;
         }
-        dynasm!(a; .arch x64; test r10,r10; jz ->empty; dec r10);
+        dynasm!(a; .arch x64; test r10,r10; jz =>empty; dec r10);
         match inst.op {
             Op::Const(d, v) => dynasm!(a; .arch x64; mov rax,QWORD v as i64; mov [rcx+off(d)],rax),
             Op::Copy(d, x) => dynasm!(a; .arch x64; mov rax,[rcx+off(x)]; mov [rcx+off(d)],rax),
@@ -45,7 +51,7 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
                         Sub => dynasm!(a; .arch x64; subsd xmm0,xmm1),
                         Mul => dynasm!(a; .arch x64; mulsd xmm0,xmm1),
                         Div => {
-                            dynasm!(a; .arch x64; xorpd xmm2,xmm2; ucomisd xmm1,xmm2; je ->divzero; divsd xmm0,xmm1)
+                            dynasm!(a; .arch x64; xorpd xmm2,xmm2; ucomisd xmm1,xmm2; je =>divzero; divsd xmm0,xmm1)
                         }
                         _ => {
                             dynasm!(a; .arch x64; ucomisd xmm0,xmm1);
@@ -54,23 +60,24 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
                             continue;
                         }
                     }
-                    dynasm!(a; .arch x64; movq rax,xmm0; mov rdx,rax; shr rdx,52; and edx,2047; cmp edx,2047; je ->overflow);
+                    dynasm!(a; .arch x64; movq rax,xmm0; mov rdx,rax; shr rdx,52; and edx,2047; cmp edx,2047; je =>overflow);
                 } else {
                     dynasm!(a; .arch x64; mov rax,[rcx+off(x)]; mov r9,[rcx+off(y)]);
                     match op {
-                        Add => dynasm!(a; .arch x64; add rax,r9; jo ->overflow),
-                        Sub => dynasm!(a; .arch x64; sub rax,r9; jo ->overflow),
-                        Mul => dynasm!(a; .arch x64; imul rax,r9; jo ->overflow),
+                        Add => dynasm!(a; .arch x64; add rax,r9; jo =>overflow),
+                        Sub => dynasm!(a; .arch x64; sub rax,r9; jo =>overflow),
+                        Mul => dynasm!(a; .arch x64; imul rax,r9; jo =>overflow),
                         Div | Rem => {
+                            let safe = a.new_dynamic_label();
                             dynasm!(a; .arch x64
                                 ; test r9,r9
-                                ; jz ->divzero
+                                ; jz =>divzero
                                 ; cmp r9,-1
-                                ; jne >safe
+                                ; jne =>safe
                                 ; mov rdx,QWORD i64::MIN
                                 ; cmp rax,rdx
-                                ; je ->overflow
-                                ; safe:
+                                ; je =>overflow
+                                ; =>safe
                                 ; cqo
                                 ; idiv r9
                             );
@@ -94,7 +101,7 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
                     ; mov rax,[rcx+off(i)]
                     ; mov edx,n as i32
                     ; cmp rax,rdx
-                    ; jae ->bounds
+                    ; jae =>bounds
                     ; mov rdx,QWORD base as i64
                     ; add rax,rdx
                 );
@@ -110,12 +117,12 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
         }
     }
     dynasm!(a; .arch x64
-        ; ->empty:; mov rax,QWORD FUEL<<32; jmp ->error
-        ; ->bounds:; mov rax,QWORD OOB<<32; jmp ->error
-        ; ->divzero:; mov rax,QWORD DIV<<32; jmp ->error
-        ; ->overflow:; mov rax,QWORD OVER<<32
-        ; ->error:; or r8,rax
-        ; ->finish:; mov [r11],r10; mov rax,r8; ret
+        ; =>empty; mov rax,QWORD FUEL<<32; jmp =>error
+        ; =>bounds; mov rax,QWORD OOB<<32; jmp =>error
+        ; =>divzero; mov rax,QWORD DIV<<32; jmp =>error
+        ; =>overflow; mov rax,QWORD OVER<<32
+        ; =>error; or r8,rax
+        ; =>finish; mov [r11],r10; mov rax,r8; ret
     );
     a.finalize().map_err(fail)
 }

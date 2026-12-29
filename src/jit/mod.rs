@@ -17,9 +17,9 @@ use cranelift_codegen::ir::{
     types::{F64, I64},
 };
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Switch, Variable};
-use cranelift_jit::{
-    BranchProtection, JITBuilder, JITMemoryKind, JITMemoryProvider, JITModule, SystemMemoryProvider,
-};
+#[cfg(all(target_arch = "aarch64", target_os = "linux"))]
+use cranelift_jit::{BranchProtection, JITMemoryKind, JITMemoryProvider, SystemMemoryProvider};
+use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{Module, default_libcall_names};
 const MEM: MemFlagsData = MemFlagsData::new();
 const FUEL: i64 = 1;
@@ -275,7 +275,10 @@ fn baseline_exit(f: &Function, pc: usize) -> Option<usize> {
 
 enum Pages {
     Optimized(Option<Box<JITModule>>),
-    Baseline(Box<SystemMemoryProvider>),
+    #[cfg(all(target_arch = "aarch64", target_os = "linux"))]
+    Baseline(Box<SystemMemoryProvider>, *const u8),
+    #[cfg(not(all(target_arch = "aarch64", target_os = "linux")))]
+    Private(region::Allocation),
 }
 impl Drop for Pages {
     fn drop(&mut self) {
@@ -288,8 +291,56 @@ impl Drop for Pages {
                         module.free_memory()
                     }
                 }
-                Self::Baseline(m) => m.free_memory(),
+                #[cfg(all(target_arch = "aarch64", target_os = "linux"))]
+                Self::Baseline(m, _) => m.free_memory(),
+                #[cfg(not(all(target_arch = "aarch64", target_os = "linux")))]
+                Self::Private(_) => {} // Allocation owns and unmaps its pages.
             }
+        }
+    }
+}
+impl Pages {
+    // Linux ARM64 needs Cranelift's PROT_BTI finalization. Elsewhere a
+    // single private allocation avoids the Windows file mapping and its
+    // shared view. Only this function can write baseline machine code.
+    fn seal(image: &[u8]) -> Result<Self> {
+        if image.is_empty() {
+            return Err(fail("empty native image"));
+        }
+        #[cfg(all(target_arch = "aarch64", target_os = "linux"))]
+        {
+            let mut memory = Box::new(SystemMemoryProvider::new());
+            let dst = memory
+                .allocate(image.len(), 16, JITMemoryKind::Executable)
+                .map_err(fail)?;
+            if dst.is_null() {
+                return Err(fail("missing code allocation"));
+            }
+            // SAFETY: image is disjoint from this new writable allocation.
+            unsafe { std::ptr::copy_nonoverlapping(image.as_ptr(), dst, image.len()) };
+            let result = memory.finalize(BranchProtection::BTI);
+            let pages = Self::Baseline(memory, dst);
+            result.map_err(fail)?;
+            Ok(pages)
+        }
+        #[cfg(not(all(target_arch = "aarch64", target_os = "linux")))]
+        {
+            use region::Protection;
+            let mut block = region::alloc(image.len(), Protection::READ_WRITE).map_err(fail)?;
+            let dst = block.as_mut_ptr::<u8>();
+            if dst.is_null() || block.len() < image.len() {
+                return Err(fail("invalid code allocation"));
+            }
+            // SAFETY: the mapping is private, disjoint and writable for the
+            // entire image. Publish no pointer until the RX transition and
+            // instruction-cache synchronization have both succeeded.
+            unsafe {
+                std::ptr::copy_nonoverlapping(image.as_ptr(), dst, image.len());
+                icache::clear_cache(dst.cast(), image.len()).map_err(fail)?;
+                region::protect(dst, block.len(), Protection::READ_EXECUTE).map_err(fail)?;
+            }
+            icache::pipeline_flush_mt().map_err(fail)?;
+            Ok(Self::Private(block))
         }
     }
 }
@@ -301,13 +352,9 @@ pub(crate) struct Native {
 impl Native {
     #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
     fn baseline(p: &Program, code: &crate::vm::Executable) -> Result<Self> {
-        // Every leaf is position independent with no imports or relocations.
-        // Use the same Cranelift memory provider directly. Avoid building a
-        // target ISA, linker and optimization context for preassembled bytes.
-        let mut pages = Pages::Baseline(Box::new(SystemMemoryProvider::new()));
-        let Pages::Baseline(memory) = &mut pages else {
-            return Err(fail("missing baseline allocator"));
-        };
+        // Position-independent functions share one page-aligned image.
+        // The first assembler buffer becomes the image without another copy.
+        let mut image = Vec::<u8>::new();
         let mut pending = Vec::with_capacity(p.functions().len());
         for (id, f) in p.functions().iter().enumerate() {
             let (arrays, words) = code.native_layout(id);
@@ -315,31 +362,29 @@ impl Native {
             if bytes.is_empty() {
                 return Err(fail("empty native function"));
             }
-            let dst = memory
-                .allocate(bytes.len(), 16, JITMemoryKind::Executable)
-                .map_err(fail)?;
-            if dst.is_null() {
-                return Err(fail("missing code allocation"));
+            let offset = image.len().next_multiple_of(16);
+            pending.push((offset, words));
+            if image.is_empty() {
+                image = bytes;
+            } else {
+                image.resize(offset, 0);
+                image.extend_from_slice(&bytes);
             }
-            // SAFETY: the provider reserved bytes.len() writable bytes, disjoint
-            // from the assembler Vec. No entries are callable before finalize.
-            unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), dst, bytes.len()) };
-            pending.push((dst.cast_const(), words));
         }
-        // Finalization clears the instruction cache, seals pages RX and
-        // synchronizes pipelines. Each ARM64 entry starts with BTI c.
-        let protection = if cfg!(target_arch = "aarch64") {
-            BranchProtection::BTI
-        } else {
-            BranchProtection::None
+        let pages = Pages::seal(&image)?;
+        let base = match &pages {
+            #[cfg(all(target_arch = "aarch64", target_os = "linux"))]
+            Pages::Baseline(_, ptr) => *ptr,
+            #[cfg(not(all(target_arch = "aarch64", target_os = "linux")))]
+            Pages::Private(block) => block.as_ptr::<u8>(),
+            Pages::Optimized(_) => return Err(fail("invalid code owner")),
         };
-        memory.finalize(protection).map_err(fail)?;
         let functions = pending
             .into_iter()
-            .map(|(ptr, words)| {
-                // SAFETY: sealed leaves implement Entry on this platform, and
-                // their owning Pages is retained for the lifetime of Native.
-                let entry = unsafe { std::mem::transmute::<*const u8, Entry>(ptr) };
+            .map(|(offset, words)| {
+                // SAFETY: each offset was recorded at the start of a nonempty,
+                // aligned Entry leaf. Native owns the sealed image until drop.
+                let entry = unsafe { std::mem::transmute::<*const u8, Entry>(base.add(offset)) };
                 NativeFn { entry, words }
             })
             .collect();
@@ -447,5 +492,26 @@ impl Native {
             _ => return Err(fail("invalid native continuation")),
         };
         Ok((status as u32 as usize, reason))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn published_code_is_read_execute() -> Result<()> {
+        let ir = crate::frontend::parse("fn inc(x:i64)->i64{return x+1;}return inc(41);")?;
+        crate::verifier::verify(&ir, &crate::Policy::default(), &mut None)?;
+        let code = crate::vm::Executable::lower(&ir);
+        for optimize in [false, true] {
+            let native = Native::compile(&ir, &code, false, optimize)?;
+            assert_eq!(native.functions.len(), 2);
+            for f in &native.functions {
+                let page = region::query(f.entry as *const u8).map_err(fail)?;
+                assert_eq!(page.protection(), region::Protection::READ_EXECUTE);
+            }
+        }
+        Ok(())
     }
 }
