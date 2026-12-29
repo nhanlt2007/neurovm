@@ -30,10 +30,12 @@ impl BurstReader {
 impl Read for BurstReader {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let started = Instant::now();
-        // Space out syscalls as the wait grows. Repeated kernel entries
-        // can contend with a peer that is trying to enqueue a reply.
-        let mut pause = 4;
-        for _ in 0..96 {
+        // Long runs of PAUSE raised round-trip tails on virtualized Intel.
+        // Keep short gaps there. On ARM, amortize syscalls with backoff.
+        let intel = cfg!(target_arch = "x86_64");
+        let attempts = if intel { 128 } else { 96 };
+        let mut pause = if intel { 8 } else { 4 };
+        for _ in 0..attempts {
             match self.stream.read(buf) {
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
                 other => return other,
@@ -44,7 +46,9 @@ impl Read for BurstReader {
             for _ in 0..pause {
                 std::hint::spin_loop();
             }
-            pause = (pause * 2).min(48);
+            if !intel {
+                pause = (pause * 2).min(48);
+            }
         }
         self.stream.set_nonblocking(false)?;
         let result = self.stream.read(buf);

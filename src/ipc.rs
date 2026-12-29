@@ -63,7 +63,8 @@ pub fn serve_pair(backend: Backend, host: &Policy) -> io::Result<()> {
     // Only the inherited reader is switched to nonblocking mode. Keep the
     // dedicated stdout writer blocking, including for partial writes.
     let rx = UnixStream::from(io::stdin().as_fd().try_clone_to_owned()?);
-    let input = neurovm::transport::BurstReader::new(rx, Duration::from_micros(24))?;
+    let budget = if cfg!(target_arch = "x86_64") { 48 } else { 24 };
+    let input = neurovm::transport::BurstReader::new(rx, Duration::from_micros(budget))?;
     process(
         io::BufReader::new(input),
         io::stdout().lock(),
