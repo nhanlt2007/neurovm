@@ -71,6 +71,8 @@ pub enum Backend {
     Interpreter,
     #[cfg(feature = "jit")]
     Jit,
+    #[cfg(feature = "jit")]
+    Cranelift,
 }
 impl Backend {
     pub fn name(self) -> &'static str {
@@ -78,6 +80,8 @@ impl Backend {
             Self::Interpreter => "interpreter",
             #[cfg(feature = "jit")]
             Self::Jit => "jit",
+            #[cfg(feature = "jit")]
+            Self::Cranelift => "cranelift",
         }
     }
     pub fn parse(name: &str) -> std::result::Result<Self, &'static str> {
@@ -85,6 +89,8 @@ impl Backend {
             "interpreter" => Ok(Self::Interpreter),
             #[cfg(feature = "jit")]
             "jit" => Ok(Self::Jit),
+            #[cfg(feature = "jit")]
+            "cranelift" => Ok(Self::Cranelift),
             _ => Err("unavailable backend (use interpreter or build with --features jit)"),
         }
     }
@@ -105,9 +111,9 @@ impl Engine {
     fn lower(&self, ir: &ir::Program, _trace: bool) -> Result<vm::Executable> {
         let code = vm::Executable::lower(ir);
         #[cfg(feature = "jit")]
-        if self.backend == Backend::Jit {
+        if self.backend != Backend::Interpreter {
             let mut code = code;
-            code.compile(ir, _trace)?;
+            code.compile(ir, _trace, self.backend == Backend::Cranelift)?;
             return Ok(code);
         }
         Ok(code)

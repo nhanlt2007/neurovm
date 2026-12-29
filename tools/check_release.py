@@ -59,12 +59,15 @@ def references():
 
 
 def verify(binary,backend,report,files,expected):
-    assert report["backend"]==backend and report["version"]=="0.2.0"
+    assert report["backend"]==backend and report["version"]=="0.3.0"
     assert report["jit_feature"]==(binary==FULL) and not report["debug_assertions"]
     assert report["cases"]==42 and report["warmups_per_case"]==1 and report["repeats_per_case"]==101
     assert [report[k] for k in ("TP","FP","TN","FN","mismatches","static_rejections","runtime_traps")]==[27,0,15,0,0,16,11]
     assert len(files)==len(report["payloads"])==42
+    assert report["schema_version"]==4 and report["cold_runs_per_case"]==101
     facts=[]
+    cli=[]
+    builds=[]
     for i,(file,row) in enumerate(zip(files,report["payloads"]),1):
         assert row["name"]==file.stem and int(file.name[:2])==i
         code,result=expected[i]
@@ -73,6 +76,15 @@ def verify(binary,backend,report,files,expected):
         r=json.loads(invoke(binary,"run",str(file),"--backend",backend,"--fuel",str(fuel),code=code))
         assert r["backend"]==backend and r["status"]=={0:"executed",2:"rejected",3:"trapped"}[code]
         assert (r["exec_us"] is None)==(code==2)
+        assert (r["compile_us"] is None)==(code==2)
+        assert not row["failed_cold_runs"]
+        assert row["cold_distribution_us"]["n"]==101
+        if code==2:
+            assert row["compile_distribution_us"] is None
+        else:
+            cli.append(r["elapsed_us"])
+            builds.append(r["compile_us"])
+            assert row["compile_distribution_us"]["n"]==101
         if code:
             assert r["diagnostic"]["reason"]==result
             label=("reject:" if code==2 else "trap:")+result
@@ -88,6 +100,14 @@ def verify(binary,backend,report,files,expected):
         if i==37:
             assert r["peak_mem_bytes"]==4194304
         facts.append((r["result"], r["diagnostic"],r["fuel_used"],r["peak_mem_bytes"]))
+    # One separate OS process for each input. Timers start after CLI setup.
+    for key,values in [("cli_first_us",cli),("cli_compile_us",builds)]:
+        assert len(values)==26
+        values.sort()
+        report[key]={"n":26, **{f"p{p}":values[math.ceil(26*p/100)-1] for p in (50,95,99)}}
+    for key,n in [("cold_us",4242),("cold_executed_us",2626),("compile_us",2626),("first_pass_us",42)]:
+        v=report[key]
+        assert v["n"]==n and 0<=v["p50"]<=v["p95"]<=v["p99"]
     for key,n in [("verify_us",4242),("exec_us",2626),("elapsed_us",4242)]:
         assert report[key]["n"]==n==sum(x[key]["n"] for x in report["payloads"] if x[key])
         for x in report["payloads"]+[report]:
@@ -108,7 +128,7 @@ def main():
     files=sorted((ROOT/"tests/payloads").glob("*.nvm"))+sorted((ROOT/"tests/edge_cases_v2").glob("*.nvm"))
     digests={b:sha(b.read_bytes()) for b in [FULL,LITE]}
     for b in digests:
-        assert invoke(b,"--version")=="neurovm 0.2.0"
+        assert invoke(b,"--version")=="neurovm 0.3.0"
     full=bench(FULL)
     lite=bench(LITE)
     assert full["parity_mismatches"]==0
@@ -126,7 +146,7 @@ def main():
     (OUT/"eval_report.json").write_text(report,encoding="utf8")
     data["eval_report.json"]=report.encode()
     data["SHA256SUMS"]="".join(f"{sha(v)}  {k}\n" for k,v in data.items()).encode()
-    package=OUT/f"neurovm-v0.2.0-{full['os']}-{full['arch']}.zip"
+    package=OUT/f"neurovm-v0.3.0-{full['os']}-{full['arch']}.zip"
     with zipfile.ZipFile(package,"w") as z:
         for name,value in data.items():
             item=zipfile.ZipInfo(name)

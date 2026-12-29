@@ -57,8 +57,8 @@ pub fn receipt(r: &Report) -> String {
     )
 }
 const HELP: &str = "neurovm verify|run|inspect FILE [--fuel N] [--mem-kb N] [--max-depth N]
-    [--backend interpreter|jit] [--strict-bounded-loops] [--deny-sin] [--trace] [--json]
-neurovm bench [--backend interpreter|jit]
+    [--backend interpreter|jit|cranelift] [--strict-bounded-loops] [--deny-sin] [--trace] [--json]
+neurovm bench [--backend interpreter|jit|cranelift]
 neurovm mcp
 Use - to read source from stdin. Receipts go to stdout, traces to stderr.";
 pub fn dispatch() -> Result<u8> {

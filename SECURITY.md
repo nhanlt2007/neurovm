@@ -12,7 +12,9 @@ The parser builds structured control flow and unique, typed temporary registers.
 
 Only the host selects a backend. The JIT has no guest-controlled symbol names or foreign imports. It receives a frame, remaining fuel, a continuation PC and an optional trace buffer. Native branches check addresses with an unsigned comparison and guard signed division and remainder before issuing machine instructions. Fuel is committed at every exit. The Rust dispatcher owns frame allocation, call depth and capability checks. Native entry points stay private to the module that owns their code pages.
 
-The engine rechecks source on each request under the current policy. Cached code requires identical source and trace mode. Memory is reset on entry. The one-entry cache may retain host storage after evaluation. Compilation time, retained capacity and executable pages are outside guest accounting. Use the interpreter-only build when executable memory or compiler dependencies are unsuitable.
+The single-pass JIT uses architecture-specific instruction templates and assembler-resolved labels. These templates are trusted code. Cranelift's IR verifier applies only to the optimizing path. Both paths require NeuroVM's structural and policy checks before lowering and use Cranelift's JIT module to finalize executable memory. The baseline entry dispatch accepts only PC zero and continuations after host operations. Unsupported operations fail compilation.
+
+The engine rechecks source on each request under the current policy. Cached code requires identical source and trace mode. All addressable guest words are reset on entry. When a function has no array loads or stores, the VM reserves and charges all array slots but leaves them outside the initialized slice. Arrays cannot be passed or returned. Any array access in a function requires the full initialized layout. The one-entry cache may retain host storage after evaluation. Compilation time, retained capacity and executable pages are outside guest accounting. Use the interpreter-only build when executable memory or compiler dependencies are unsuitable.
 
 ## Resource accounting
 

@@ -1,5 +1,11 @@
-//! Cranelift lowering. Generated functions return the next host operation or
+//! Single-pass and optimizing native lowering. Generated functions return the next host operation or
 //! a structured trap. Guest calls never recurse on the native stack.
+#[cfg(target_arch = "x86_64")]
+#[path = "x64.rs"]
+mod baseline;
+#[cfg(target_arch = "aarch64")]
+#[path = "arm64.rs"]
+mod baseline;
 use crate::{
     Error, Result,
     ir::{Bin, Function, Op, Program, Reg, Type},
@@ -252,7 +258,7 @@ pub(crate) struct Native {
     trace: bool,
 }
 impl Native {
-    pub(crate) fn compile(p: &Program, trace: bool) -> Result<Self> {
+    pub(crate) fn compile(p: &Program, trace: bool, optimize: bool) -> Result<Self> {
         let builder = JITBuilder::with_flags(
             &[("opt_level", "speed"), ("enable_verifier", "true")],
             default_libcall_names(),
@@ -279,7 +285,20 @@ impl Native {
             let id = module
                 .declare_anonymous_function(&ctx.func.signature)
                 .map_err(fail)?;
-            let (layout, words) = crate::vm::layout(f);
+            let (layout, _, words) = crate::vm::layout(f);
+            // Compact, position-independent leaf functions. The
+            // Cranelift IR path remains selectable for optimization and tracing.
+            // At most 4096 instructions keeps ARM64 resume PCs within imm12.
+            // Structural verification limits register indices to 0..1024.
+            #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+            if !optimize && !trace && f.code.len() <= 4096 {
+                let bytes = baseline::assemble(f, &layout)?;
+                module
+                    .define_function_bytes(id, 16, &bytes, &[])
+                    .map_err(fail)?;
+                ids.push((id, words));
+                continue;
+            }
             let mut b = FunctionBuilder::new(&mut ctx.func, &mut fc);
             emit(&mut b, f, &layout, trace);
             b.finalize(module.target_config());

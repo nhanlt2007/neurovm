@@ -4,7 +4,7 @@ Run `cargo run --release --frozen -- bench` from the repository root. This updat
 
 ## Scoring
 
-The [manifest](../src/cases.rs) embeds 15 valid programs and 27 adverse programs. Each case has one warmup and 101 timed repetitions with the default policy. The unit of classification is one program.
+The [manifest](../src/cases.rs) embeds 15 valid programs and 27 adverse programs. Each case has 101 fresh-engine runs and 101 cached runs with the policy below. The unit of classification is one program.
 
 | Field | Meaning |
 | --- | --- |
@@ -15,7 +15,7 @@ The [manifest](../src/cases.rs) embeds 15 valid programs and 27 adverse programs
 | blocked_pct | 100 × TP / (TP + FN). A wrong error never earns credit. |
 | mismatches | Count of cases with an incorrect warmup, incorrect measured outcome or a change in resource counters. |
 
-The cold warmup establishes the reference fuel and guest memory counts. It contributes no classification vote or latency sample. A successful run with a wrong value fails the benchmark even if its blocking classification is TN. Rows show the first observed outcome, replaced by the first measured mismatch if one occurs. `failed_repeats` counts measured outcome mismatches. `stable_resources` compares every measured fuel and peak memory count to the warmup.
+The first fresh-engine run also warms the retained engine and establishes reference fuel and guest memory counts. All fresh and cached runs count toward correctness. A successful run with a wrong value fails the benchmark even if its blocking classification is TN. Rows show the first observed outcome, replaced by the first measured mismatch if one occurs. `failed_repeats` counts warm mismatches or unexpected recompiles. `failed_cold_runs` counts incorrect cold outcomes or missing or unexpected phase timings. `stable_resources` compares every measured fuel and peak memory count to the warmup.
 
 ## Timing
 
@@ -27,11 +27,16 @@ Each case and the combined report include nearest-rank percentiles. For a sorted
 
 The suite runs in a single process in manifest order. It excludes file I/O, JSON encoding, MCP transport and process launch. Timer resolution and host scheduling affect short measurements. The cases are fixed regression tests. A successful run makes no statistical prediction about new programs.
 
-## Schema 3 and independent release checks
+## Schema 4 and independent release checks
 
-The 42-case suite contains 15 valid computations and 27 error cases. Each case has one cold evaluation on a fresh engine and 101 timed warm evaluations (4,242 per backend). The 26 cases that reach execution contribute 2,626 warm execution samples. Cases 37 and 38 use 600,000 fuel to isolate the 4 MiB memory boundary. All other cases use 100,000 fuel. The three additional compute workloads have separate distributions and no classification vote.
+The 42-case suite contains 15 valid computations and 27 error cases. Each case has 101 cold evaluations on separate engines and 101 timed warm evaluations (4,242 of each per backend). The 26 cases that reach execution contribute 2,626 warm execution samples. Cases 37 and 38 use 600,000 fuel to isolate the 4 MiB memory boundary. All other cases use 100,000 fuel. The three additional compute workloads have separate distributions and no classification vote.
 
-In schema 3, `exec_us` times execution only. The top-level report describes the selected backend, or the interpreter when both run. A combined report adds `jit`, `parity_mismatches` and `speedup`. Ratios compare corresponding warm elapsed percentiles (interpreter divided by JIT). A zero denominator gives null. The first evaluation per case contributes to `cold_us` and, if compiled, `compile_us`. These figures exclude process start and engine destruction. Compilation can exceed 1 ms. Warm runs always parse and verify again. They reuse bytecode or native code and can reuse the main frame allocation. Earlier reports included lowering in execution and covered a different corpus.
+The top level describes the selected backend, or the interpreter when both run. A combined report adds `jit`, `parity_mismatches` and `speedup`. Ratios compare corresponding warm elapsed percentiles (interpreter divided by JIT). A zero denominator gives null.
+
+- `compile_us` includes bytecode lowering and any native code generation and finalization. `cold_executed_us` measures parse through first execution or runtime trap. Both contain 2,626 samples and exclude all 16 static rejections.
+- `cold_us` pools all 4,242 fresh-engine samples. `first_pass_us` takes only the first sample per case, the population used for schema 3 cold figures. Each payload retains that first observation and has separate cold and compilation distributions.
+- Cold evaluation starts with an empty cache. After the first evaluation the harness retains that engine, evaluates 100 fresh engines, then runs 101 warm samples on the retained engine. Timers exclude engine construction and destruction. Allocator, runtime and OS state can persist. Warm runs always parse and verify again.
+- Release checks also report `cli_compile_us` and `cli_first_us` from 26 separate CLI processes, one per executable input. These use the same internal timers. At this sample size p99 is the maximum. No latency samples are discarded.
 
 Run from the repository root on a 64-bit target with Rust 1.98+ and Python 3.10+ for the independent release check. On Windows add `.exe` to both executable paths.
 

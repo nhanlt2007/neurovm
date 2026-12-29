@@ -8,7 +8,7 @@
 <img alt="MCP over stdio" src="https://img.shields.io/badge/MCP-stdio-48557a">
 </p>
 
-**Verify before you execute.** NeuroVM 0.2 combines a typed Rust bytecode interpreter, a relational loop verifier and a native Cranelift JIT. Both backends enforce deterministic fuel limits. The interpreter-only build has zero Cargo dependencies.
+**Verify before you execute.** NeuroVM 0.3 combines a typed Rust bytecode interpreter, a relational loop verifier and two native compilation paths. All backends enforce deterministic fuel limits. The interpreter-only build has zero Cargo dependencies.
 
 Give an agent a small arithmetic language with no file or network access. A statically impossible array index gets a line and register diagnostic. A loop that keeps running spends its fuel and stops. Every run returns a machine-readable receipt.
 
@@ -26,7 +26,7 @@ neurovm run tests/edge_cases_v2/33_loop_relational_safe.nvm --backend jit
 neurovm verify tests/edge_cases_v2/33_loop_relational_safe.nvm --trace
 ```
 
-The default build enables the `jit` Cargo feature for ARM64 and x86_64. The CLI runs bytecode by default. Use `--backend jit` for native execution. MCP keeps the interpreter as its host policy. Build the smaller binary with `cargo build --release --locked --no-default-features`. A request for an unavailable JIT fails explicitly.
+The default build enables the `jit` Cargo feature for ARM64 and x86_64. The CLI runs bytecode by default. Use `--backend jit` for low compilation latency or `--backend cranelift` for optimizing compilation. MCP keeps the interpreter as its host policy. Build the smaller binary with `cargo build --release --locked --no-default-features`. A request for an unavailable JIT fails explicitly.
 
 The first program returns **55**. Try this smaller example in a file named `squares.nvm` and run `neurovm run squares.nvm --trace`.
 
@@ -55,7 +55,7 @@ Use `-` for stdin. JSON is the default. The receipt includes `backend`, `compile
 ```text
                                                 +-> Bytecode VM --+
 Source -> Parser -> Typed CFG -> Intervals + DBM                  +-> Receipt
-                                                +-> Cranelift JIT +
+                                                +-> Native JIT ---+
 ```
 
 1. The [frontend](src/frontend) lowers brace-delimited source directly into a [typed register CFG](src/ir). Each instruction has a source line. Conditional branches have true and false successors.
@@ -63,7 +63,7 @@ Source -> Parser -> Typed CFG -> Intervals + DBM                  +-> Receipt
 3. The [VM](src/vm) lowers verified instructions to eight-byte words with separate constants and source lines. It uses an explicit stack and checks arithmetic, addresses, capabilities, call depth, storage and fuel at runtime.
 
 4. The [loop pass](src/verifier/dbm.rs) tracks differences between zero, the induction variable and the frozen upper bound. It closes the matrix after the guard and checks the unit-step back edge. For a direct index or a constant offset, it can prove an address range or identify a forced out-of-range endpoint. It stops at conditional body control flow and retains runtime bounds checks.
-5. The [native backend](src/jit) lowers arithmetic, branches, array access and fuel checks to machine code. Calls, returns, array initialization, capabilities and floating-point remainder transfer control to the shared Rust runtime. The interpreter can charge whole repeated cycles with identical machine state or empty counted iterations in bulk. Tracing uses single stepping in the interpreter.
+5. The [native backend](src/jit) emits position-independent machine code with dynasmrt for untraced functions of up to 4,096 instructions on ARM64 and x86_64. Traces and larger functions use the optimizing Cranelift compiler. Both paths use Cranelift JITModule for executable memory and finalization. Each lowers arithmetic, branches, array access and fuel checks to machine code. Calls, returns, array initialization, capabilities and floating-point remainder transfer control to the shared Rust runtime. The interpreter can charge whole repeated cycles with identical machine state or empty counted iterations in bulk. Tracing uses single stepping in the interpreter.
 
 **What verified means.** The analysis found no rejecting condition under its abstract model. Array contents and function results can be unknown. An accepted program can still trap. The verifier scans every function and enforces capability policy even in dead code. Path imprecision can cause conservative rejections.
 
@@ -104,23 +104,31 @@ Use `neurovm_verify_only` for diagnostics without execution. The tool returns a 
 
 The [release report](benchmarks/eval_report.json) was generated on macOS ARM64 with Rust 1.101.0. All three configurations returned the 15 expected values and blocked 27 adverse cases. The verifier rejected 16 before execution and the runtime stopped 11. **TP 27 · FP 0 · TN 15 · FN 0** on this corpus.
 
-Each warm sample includes parsing, verification and execution where applicable. A one-entry cache reuses compiled code and can reuse frame storage. Cold samples use a fresh engine and include compilation. Both exclude process launch and JSON transport.
+The [five-platform release](https://github.com/nhanlt2007/neurovm/releases/tag/v0.3.0) has a separate combined report. The following local figures measure `--backend jit` with a fresh engine per evaluation. All 26 programs that reached compilation contributed 101 samples each, including programs that trapped. Static rejections appear separately in the full report.
+
+| JIT first use (µs) | Samples | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| Lowering and native compilation | 2626 | 5.334 | 7.791 | 10.291 |
+| Parse through first execution | 2626 | 11.292 | 31.209 | 34.667 |
+| First evaluation per CLI process | 26 | 87.917 | 101.834 | 105.416 |
+
+Timers exclude process launch, file reads and JSON transport. Warm samples include fresh parsing and verification with a one-entry code cache. Warm and all-case cold columns below include all 42 programs. Each column uses 4,242 evaluations per configuration.
 
 | Configuration | Warm p50 (µs) | Warm p95 (µs) | Warm p99 (µs) | Cold p95 (µs) | Cold p99 (µs) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interpreter-only build | 1.375 | 8.333 | 31.792 | 39.500 | 228.583 |
-| Default build, interpreter | 2.416 | 15.625 | 48.292 | 92.875 | 493.666 |
-| Default build, Cranelift | 1.958 | 14.291 | 31.334 | 798.541 | 1632.375 |
+| Interpreter-only build | 1.083 | 6.250 | 9.042 | 6.958 | 9.333 |
+| Default build, interpreter | 1.666 | 10.375 | 18.333 | 10.417 | 18.709 |
+| Default build, single-pass JIT | 0.959 | 23.375 | 25.417 | 30.584 | 33.250 |
 
-The three extra compute workloads are separate from the 42-case score. Speedup divides default-build interpreter p50 by native p50. Compilation can dominate one-shot runs.
+These three extra workloads are separate from the 42-case score. Speedup divides default-build interpreter warm p50 by JIT warm p50.
 
 | Workload | Interpreter-only p50 (µs) | Interpreter p50 (µs) | JIT p50 (µs) | Speedup |
 | --- | ---: | ---: | ---: | ---: |
-| 2,048-term dot product | 86.625 | 117.708 | 10.833 | 10.87× |
-| Sieve below 512 | 31.958 | 39.167 | 8.167 | 4.80× |
-| 100 × 100 nested loops | 195.500 | 218.208 | 22.500 | 9.70× |
+| 2,048-term dot product | 83.959 | 110.958 | 13.750 | 8.07× |
+| Sieve below 512 | 30.250 | 37.583 | 9.125 | 4.12× |
+| 100 × 100 nested loops | 189.167 | 211.125 | 20.667 | 10.22× |
 
-Run `neurovm bench` to compare both backends in a default build, or select one with `neurovm bench --backend interpreter` or `neurovm bench --backend jit`. The [methodology](benchmarks/README.md) explains the independent binary checks, memory-case fuel policy and nearest-rank percentiles. See [CI](https://github.com/nhanlt2007/neurovm/actions/workflows/ci.yml) for results by platform. There is no sub-millisecond guarantee for new inputs or cold JIT compilation.
+Run `neurovm bench` to compare the interpreter and single-pass JIT. Use `neurovm bench --backend cranelift` to measure optimizing compilation separately. The [methodology](benchmarks/README.md) explains the independent binary checks, memory-case fuel policy and nearest-rank percentiles. Timings depend on the program and host. Tracing and optimizing compilation can cost substantially more.
 
 ## Development
 

@@ -31,10 +31,17 @@ fn bulk_steps_agree_with_single_stepping() {
 #[test]
 fn native_step_parity() {
     let mut fast = Engine::new(Backend::Jit);
+    let mut traced = Engine::new(Backend::Jit);
+    let mut optimizing = Engine::new(Backend::Cranelift);
     let mut reference = Engine::new(Backend::Interpreter);
     for src in [
         include_str!("edge_cases_v2/33_loop_relational_safe.nvm"),
         include_str!("payloads/06_factorial.nvm"),
+        "fn rem(x:i64)->i64{return x % 3;}return rem(-17);",
+        "fn div(x:i64)->i64{return x / 3;}return div(-17);",
+        "fn div(x:f64)->f64{return (x-1.0)*1.5/3.0;}return div(-9.0);",
+        "let a=array(3); a[1]=3; return a[a[1]];",
+        "let a=array(3); a[1]=3; a[a[1]]=1; return 2;",
         include_str!("payloads/03_binary_search.nvm"),
         "fn rem(x:i64)->i64{return x % -1;}return rem(-9223372036854775808);",
         "fn div(x:i64)->i64{return x / -1;}return div(-9223372036854775808);",
@@ -53,7 +60,9 @@ fn native_step_parity() {
                 ..Policy::default()
             };
             let a = reference.evaluate(src, &policy, true, true);
-            let b = fast.evaluate(src, &policy, true, true);
+            same(&a, &fast.evaluate(src, &policy, true, false));
+            same(&a, &optimizing.evaluate(src, &policy, true, false));
+            let b = traced.evaluate(src, &policy, true, true);
             same(&a, &b);
             assert_eq!(a.stats.steps, b.stats.steps);
         }
@@ -73,4 +82,58 @@ fn cache_never_caches_authorization() {
         Some("UnauthorizedCapability")
     );
     assert!(r.exec_us.is_none());
+}
+
+#[cfg(feature = "jit")]
+#[test]
+fn native_comparisons() {
+    let policy = Policy::default();
+    for op in ["<", "<=", ">", ">=", "==", "!="] {
+        for (lhs, rhs) in [
+            ("-9", "7"),
+            ("7", "-9"),
+            ("7", "7"),
+            ("-0.0", "0.0"),
+            ("-3.5", "2.0"),
+            ("2.0", "-3.5"),
+        ] {
+            let src = format!("return {lhs} {op} {rhs};");
+            let r = neurovm::evaluate(&src, &policy, true, false);
+            assert!(r.outcome.is_ok(), "{src}");
+            same(
+                &r,
+                &Engine::new(Backend::Jit).evaluate(&src, &policy, true, false),
+            );
+        }
+    }
+}
+
+#[test]
+fn addressable_arrays_are_zeroed_on_reuse() {
+    let policy = Policy {
+        max_fuel: 600_000,
+        ..Policy::default()
+    };
+    let src = "let a=array(524260);let old=a[524259];a[524259]=9;return old;";
+    for backend in [
+        Backend::Interpreter,
+        #[cfg(feature = "jit")]
+        Backend::Jit,
+    ] {
+        let mut engine = Engine::new(backend);
+        for _ in 0..2 {
+            let r = engine.evaluate(src, &policy, true, false);
+            assert_eq!(r.outcome, Ok(Some(neurovm::vm::Value::Int(0))));
+            assert!(r.stats.peak_mem_bytes >= 524260 * 8);
+        }
+        let tighter = Policy {
+            max_bytes: 524260 * 8,
+            ..policy
+        };
+        let r = engine.evaluate(src, &tighter, true, false);
+        assert_eq!(
+            r.outcome.err().map(|e| e.reason),
+            Some("MemoryQuotaExceeded")
+        );
+    }
 }

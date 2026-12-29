@@ -26,10 +26,11 @@ struct Chunk {
     lines: Vec<usize>,
     arrays: Vec<(u64, u32)>,
     words: u64,
+    initialized: u64,
     params: usize,
     ret: Type,
 }
-pub(crate) fn layout(f: &Function) -> (Vec<(u64, u32)>, u64) {
+pub(crate) fn layout(f: &Function) -> (Vec<(u64, u32)>, u64, u64) {
     let mut words = f.types.len() as u64;
     let arrays = f
         .types
@@ -41,12 +42,24 @@ pub(crate) fn layout(f: &Function) -> (Vec<(u64, u32)>, u64) {
             (base, n)
         })
         .collect();
-    (arrays, words)
+    // Arrays cannot escape via calls, copies or returns. If the whole
+    // function lacks an array access, keep the reservation and both charges
+    // but never expose or touch the unused tail of the allocation.
+    let initialized = if f
+        .code
+        .iter()
+        .any(|i| matches!(i.op, Op::Load(..) | Op::Store(..)))
+    {
+        words
+    } else {
+        f.types.len() as u64
+    };
+    (arrays, words, initialized)
 }
 impl From<&Function> for Chunk {
     fn from(f: &Function) -> Self {
         let mut pool = vec![];
-        let (arrays, words) = layout(f);
+        let (arrays, words, initialized) = layout(f);
         let code = f
             .code
             .iter()
@@ -96,6 +109,7 @@ impl From<&Function> for Chunk {
             pool,
             arrays,
             words,
+            initialized,
             params: f.params,
             ret: f.ret,
         }
@@ -129,8 +143,8 @@ impl Executable {
         }
     }
     #[cfg(feature = "jit")]
-    pub(crate) fn compile(&mut self, ir: &Program, trace: bool) -> Result<()> {
-        self.native = Some(crate::jit::Native::compile(ir, trace)?);
+    pub(crate) fn compile(&mut self, ir: &Program, trace: bool, optimize: bool) -> Result<()> {
+        self.native = Some(crate::jit::Native::compile(ir, trace, optimize)?);
         Ok(())
     }
     pub(crate) fn run(&mut self, p: &Policy, s: &mut Stats, trace: bool) -> Result<Value> {
@@ -141,7 +155,7 @@ impl Executable {
         let mut cycle: Option<(usize, u64, Vec<u64>)> = None;
         loop {
             let f = &self.chunks[frame.id];
-            let bytes = frame.bytes();
+            let bytes = frame.bytes(self);
             s.peak_mem_bytes = s.peak_mem_bytes.max(used + bytes);
             #[cfg(feature = "jit")]
             if let Some(native) = &self.native {
@@ -198,6 +212,7 @@ impl Executable {
                 Code::Real(b) => {
                     r[d] = real(b, f64::from_bits(r[x]), f64::from_bits(r[y])).map_err(fail)?
                 }
+                Code::Zero if f.initialized != f.words => {}
                 Code::Zero => {
                     let (base, n) = f.arrays[d];
                     r[base as usize..base as usize + n as usize].fill(0)
@@ -272,7 +287,7 @@ impl Executable {
                     cycle = None;
                     let v = r[d];
                     if let Some(mut prev) = stack.pop() {
-                        used -= prev.bytes();
+                        used -= prev.bytes(self);
                         prev.words[frame.dest] = v;
                         frame = prev;
                     } else {
@@ -295,8 +310,8 @@ struct Frame {
     words: Vec<u64>,
 }
 impl Frame {
-    fn bytes(&self) -> usize {
-        size_of::<Self>() + self.words.len() * 8
+    fn bytes(&self, e: &Executable) -> usize {
+        size_of::<Self>() + e.chunks[self.id].words as usize * 8
     }
     fn new(
         e: &mut Executable,
@@ -339,7 +354,7 @@ impl Frame {
         };
         words.clear();
         words.try_reserve_exact(n).map_err(|_| fail())?;
-        words.resize(n, 0);
+        words.resize(e.chunks[id].initialized as usize, 0);
         Ok(Self {
             id,
             pc: 0,

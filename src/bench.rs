@@ -142,7 +142,9 @@ fn compute(backend: Backend, wrong: &mut usize) -> String {
 }
 
 fn benchmark(backend: Backend) -> (String, usize) {
+    let mut first = vec![];
     let mut cold = vec![];
+    let mut executed = vec![];
     let mut compiles = vec![];
     let policy = Policy::default();
     let mut scores = Scores::default();
@@ -157,24 +159,50 @@ fn benchmark(backend: Backend) -> (String, usize) {
         let warm = engine.evaluate(src, &policy, true, false);
         let warm_ok = label(&warm) == expected;
         let cold_us = warm.elapsed_us;
-        cold.push(cold_us);
-        if let Some(t) = warm.compile_us {
-            compiles.push(t)
+        first.push(cold_us);
+        let mut stable = true;
+        let mut cold_failures = 0;
+        let mut any_block = false;
+        let mut totals = Vec::with_capacity(REPEATS);
+        let mut builds = Vec::with_capacity(REPEATS);
+        let runs = !matches!(oracle, Expected::Reject(_));
+        // Count the original cache miss, then build from scratch every time.
+        // The first engine is retained exclusively for the warm measurements.
+        let mut record = |r: &Report| {
+            totals.push(r.elapsed_us);
+            if let Some(t) = r.compile_us {
+                builds.push(t);
+                executed.push(r.elapsed_us);
+            }
+            if label(r) != expected || r.compile_us.is_some() != runs || r.exec_us.is_some() != runs
+            {
+                cold_failures += 1;
+            }
+            any_block |= r.outcome.is_err();
+            stable &= r.stats.fuel_used == warm.stats.fuel_used
+                && r.stats.peak_mem_bytes == warm.stats.peak_mem_bytes;
+        };
+        record(&warm);
+        for _ in 1..REPEATS {
+            let mut fresh = Engine::new(backend);
+            record(&fresh.evaluate(std::hint::black_box(src), &policy, true, false));
         }
+        cold.extend_from_slice(&totals);
+        compiles.extend_from_slice(&builds);
+        let cold_distribution = percentiles(totals);
+        let build_distribution = percentiles(builds);
         let compile = warm
             .compile_us
             .map_or_else(|| "null".into(), |x| format!("{x:.3}"));
-        let mut stable = true;
         let mut times = Timings::default();
         let mut failures = 0;
-        let mut any_block = false;
         let mut observation = None;
         for _ in 0..REPEATS {
             let r = engine.evaluate(std::hint::black_box(src), &policy, true, false);
             times.push(&r);
             pool.push(&r);
             let actual = label(&r);
-            if actual != expected {
+            if actual != expected || r.compile_us.is_some() {
                 failures += 1;
             }
             // Record the first observed label, preferring the first mismatch.
@@ -185,12 +213,13 @@ fn benchmark(backend: Backend) -> (String, usize) {
             stable &= r.stats.fuel_used == warm.stats.fuel_used
                 && r.stats.peak_mem_bytes == warm.stats.peak_mem_bytes;
         }
-        scores.record(oracle, failures == 0, any_block);
-        let correct = warm_ok && stable && failures == 0;
+        let exact = failures == 0 && cold_failures == 0;
+        scores.record(oracle, exact, any_block);
+        let correct = warm_ok && stable && exact;
         wrong += usize::from(!correct);
         let actual = observation.as_deref().unwrap_or("no samples");
         rows.push(format!(
-            r#"    {{"name":"{name}","cold_us":{cold_us:.3},"compile_us":{compile},"max_fuel":{max_fuel},"expected":{},"actual":{},"matched":{correct},"failed_repeats":{failures},"warmup_matched":{warm_ok},"stable_resources":{stable},"fuel_used":{},"peak_mem_bytes":{},{}}}"#,
+            r#"    {{"name":"{name}","cold_us":{cold_us:.3},"compile_us":{compile},"cold_distribution_us":{cold_distribution},"compile_distribution_us":{build_distribution},"failed_cold_runs":{cold_failures},"max_fuel":{max_fuel},"expected":{},"actual":{},"matched":{correct},"failed_repeats":{failures},"warmup_matched":{warm_ok},"stable_resources":{stable},"fuel_used":{},"peak_mem_bytes":{},{}}}"#,
             quote(&expected), quote(actual),warm.stats.fuel_used,warm.stats.peak_mem_bytes,times.fields()));
     }
     let Scores {
@@ -202,18 +231,20 @@ fn benchmark(backend: Backend) -> (String, usize) {
     } = scores;
     let tp = rejected + trapped;
     let rate = 100.0 * tp as f64 / (tp + missed) as f64;
-    let warmup = percentiles(cold);
+    let first_pass = percentiles(first);
+    let all_cold = percentiles(cold);
+    let cold_executed = percentiles(executed);
     let compilation = percentiles(compiles);
     let workloads = compute(backend, &mut wrong);
     let summary = format!(
         r#"{{
-  "schema_version":3, "version":"{}", "jit_feature":{}, "backend":"{}", "os":"{}", "arch":"{}", "debug_assertions":{},
-  "cases":{}, "warmups_per_case":1, "repeats_per_case":{REPEATS},
+  "schema_version":4, "version":"{}", "jit_feature":{}, "backend":"{}", "os":"{}", "arch":"{}", "debug_assertions":{},
+  "cases":{}, "warmups_per_case":1, "cold_runs_per_case":{REPEATS}, "repeats_per_case":{REPEATS},
   "max_fuel":{}, "max_bytes":{}, "max_depth":{}, "strict_bounded_loops":false,
   "TP":{tp}, "FP":{fp}, "TN":{tn}, "FN":{missed}, "blocked_pct":{rate:.2},
   "static_rejections":{rejected}, "runtime_traps":{trapped}, "mismatches":{wrong},
   {},
-  "cold_us":{warmup}, "compile_us":{compilation},
+  "first_pass_us":{first_pass}, "cold_us":{all_cold}, "cold_executed_us":{cold_executed}, "compile_us":{compilation},
   "workloads":{workloads},
   "payloads":[
 {}
@@ -458,6 +489,9 @@ mod tests {
             ("verify_us", CASES.len()),
             ("elapsed_us", CASES.len()),
             ("exec_us", executed),
+            ("cold_us", CASES.len()),
+            ("cold_executed_us", executed),
+            ("compile_us", executed),
         ] {
             assert_eq!(
                 number(report.get(key).ok_or("missing timings")?, "n"),
