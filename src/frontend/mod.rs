@@ -1,5 +1,6 @@
 //! Recursive descent with precedence climbing and lexical scopes.
 mod lexer;
+pub const SOURCE_LIMIT: usize = 65_536;
 use crate::{Error, Result, ir::*};
 use Type::*;
 use lexer::Token;
@@ -431,7 +432,8 @@ impl<'a> Parser<'a> {
             if neg == (t == Bool) {
                 return Err(self.err("invalid unary operator"));
             }
-            let z = self.constant(l, t, 0)?;
+            // IEEE unary negation also flips the sign of positive zero.
+            let z = self.constant(l, t, if t == Float { (-0.0_f64).to_bits() } else { 0 })?;
             let r = self.reg(t)?;
             self.emit(l, Op::Binary(r, if neg { Bin::Sub } else { Bin::Eq }, z, x));
             return Ok(r);

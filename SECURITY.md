@@ -6,14 +6,16 @@ Review the current main branch before reporting a problem. If private vulnerabil
 
 Only NeuroVM source enters the guest. The CLI reads the host-selected file or stdin. The MCP tools accept inline source and use a fixed host policy. No guest instruction opens files, starts a process, connects to a network, imports native code or changes policy. The only supported capability is math.sin. The VM checks authorization again at dispatch.
 
-The parser builds structured control flow and unique, typed temporary registers. Bytecode is internal. Do not deserialize arbitrary words into the interpreter. Register and jump validity rely on compiler invariants. The crate forbids unsafe Rust. No independent security audit has been performed.
+The parser builds structured control flow and unique, typed temporary registers. Bytecode is internal. Do not deserialize arbitrary words into the interpreter. Before interval analysis, a structural pass checks control-flow targets, type signatures, register accesses, constant encodings and call argument spans. Lexical scoping and induction-variable ownership still rely on the compiler. The crate forbids unsafe Rust. No independent security audit has been performed.
 
 ## Resource accounting
 
 - Default limits are 100,000 fuel units, 64 active frames including main and 4 MiB of live guest storage. Guest storage counts frame headers, registers and every local array slot for each active frame. Arrays in conditional blocks reserve space on entry too. Admission checks the aggregate quota before allocation. The implementation ceiling is 64 MiB.
 - One instruction costs one unit. Clearing an array also costs its length. Entering a frame costs one additional unit per full 64 words. Failed precharges leave the remaining fuel unused. The clock never determines execution.
-- Source is limited to 65,536 ASCII bytes, 40 nested expression/block levels, 128 functions including main and 1,024 registers per function. Analysis permits one million instruction-register pairs per function and 12 million register visits per evaluation. Trace output has a separate size guard and records up to 1,024 executed steps.
-- The MCP server processes one request at a time. Lines are limited to 256 KiB including the delimiter. JSON nesting is limited to 32. Host clients should enforce rate limits and wall-clock deadlines.
+- Source is limited to 65,536 ASCII bytes, 40 nested expression/block levels, 128 functions including main and 1,024 registers per function. Analysis permits one million instruction-register pairs per function and 12 million register visits per evaluation. The verifier truncates trace text at a line boundary within 1,000,000 bytes. The VM records up to 1,024 executed steps separately. Truncation leaves the verification result unchanged.
+- The MCP server processes one request at a time. Lines are limited to 256 KiB including the delimiter. The JSON decoder allows a maximum value depth of 32 below the root and 16,384 values per message. Duplicate keys are rejected. The server checks the initialization exchange before serving tools. Host clients should enforce rate limits and wall-clock deadlines.
+
+Run the benchmark only from a trusted working directory. The host writes to a new temporary file and renames it over the report. It checks for redirected directories and symbolic links at the destination. The checks assume that another process cannot concurrently replace the directory.
 
 Guest accounting excludes the compiler, bytecode, diagnostics, transport, native stack and allocator overhead. Host memory exhaustion can still terminate the process. For untrusted tenants use separate, low-privilege processes with OS-level resource limits. Keep the MCP server on private stdio. Never interpolate guest input into a shell.
 

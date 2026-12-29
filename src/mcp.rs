@@ -32,8 +32,12 @@ fn tool(params: &Json) -> Option<String> {
         Some(Json::Bool(b)) => *b,
         _ => return None,
     };
+    let source = args.string("source")?;
+    if source.len() > neurovm::frontend::SOURCE_LIMIT {
+        return None;
+    }
     let r = evaluate(
-        args.string("source")?,
+        source,
         &Policy {
             strict,
             ..Policy::default()
@@ -63,12 +67,18 @@ impl Session {
         let Some(method) = q.string("method") else {
             return invalid();
         };
-        if q.string("jsonrpc") != Some("2.0") {
+        if q.string("jsonrpc") != Some("2.0")
+            || q.get("result").is_some()
+            || q.get("error").is_some()
+        {
             return invalid();
         }
         let id = match q.get("id") {
             None => {
-                if method == "notifications/initialized" && matches!(self, Self::Starting) {
+                if method == "notifications/initialized"
+                    && matches!(self, Self::Starting)
+                    && matches!(q.get("params"), None | Some(Json::Obj(_)))
+                {
                     *self = Self::Ready
                 }
                 return None;
@@ -84,7 +94,18 @@ impl Session {
         }
         let result = match method {
             "initialize" if matches!(self, Self::New) => {
-                let Some(requested) = params.and_then(|p| p.string("protocolVersion")) else {
+                let Some(init) = params else { return bad() };
+                let Some(info) = init.get("clientInfo") else {
+                    return bad();
+                };
+                if info.string("name").is_none()
+                    || info.string("version").is_none()
+                    || !matches!(init.get("capabilities"), Some(Json::Obj(_)))
+                {
+                    return bad();
+                }
+                let Some(requested) = init.string("protocolVersion").filter(|v| !v.is_empty())
+                else {
                     return bad();
                 };
                 let version = match requested {
@@ -97,6 +118,7 @@ impl Session {
                     env!("CARGO_PKG_VERSION")
                 )
             }
+            "initialize" => return Some(error(&id, -32600, "Already initialized")),
             "ping" => "{}".into(),
             _ if !matches!(self, Self::Ready) => {
                 return Some(error(&id, -32002, "Not initialized"));
@@ -147,7 +169,7 @@ mod tests {
     use super::*;
     #[test]
     fn conversation() -> io::Result<()> {
-        let input = r#"{"jsonrpc":"2.0","id":"a","method":"initialize","params":{"protocolVersion":"2025-11-25"}}
+        let input = r#"{"jsonrpc":"2.0","id":"a","method":"initialize","params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"test","version":"1"},"capabilities":{}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":2,"method":"tools/list"}
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"neurovm_verify_and_run","arguments":{"source":"return 6*7;"}}}
@@ -179,5 +201,33 @@ mod tests {
         let text = String::from_utf8_lossy(&out);
         assert!(text.contains("too large") && text.contains("-32700") && text.contains("result"));
         Ok(())
+    }
+
+    #[test]
+    fn lifecycle_and_policy() {
+        let mut session = Session::New;
+        let list = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#;
+        let init = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","clientInfo":{"name":"test","version":"1"},"capabilities":{}}}"#;
+        assert!(session.handle(list).is_some_and(|s| s.contains("-32002")));
+        assert!(
+            session
+                .handle(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#)
+                .is_some_and(|s| s.contains("-32602"))
+        );
+        assert!(
+            session
+                .handle(init)
+                .is_some_and(|s| s.contains("2025-06-18"))
+        );
+        assert!(
+            session
+                .handle(r#"{"jsonrpc":"2.0","method":"notifications/initialized","params":false}"#)
+                .is_none()
+        );
+        assert!(session.handle(list).is_some_and(|s| s.contains("-32002")));
+        session.handle(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
+        assert!(session.handle(init).is_some_and(|s| s.contains("-32600")));
+        assert!(session.handle(r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"neurovm_verify_and_run","arguments":{"source":"return 0;","max_fuel":123}}}"#).is_some_and(|s|s.contains("-32602")));
+        assert!(session.handle(r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"neurovm_verify_and_run","arguments":{"source":"while true{}return 1;","strict_bounded_loops":true}}}"#).is_some_and(|s|s.contains("UnboundedLoop")));
     }
 }

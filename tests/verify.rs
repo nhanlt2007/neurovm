@@ -84,3 +84,63 @@ fn type_errors_and_unreachable_paths() {
         .is_ok()
     );
 }
+
+#[test]
+fn correlated_operands_and_remainders() {
+    for src in [
+        "fn f(x:i64)->i64{if x!=x{return 4/0;}return x;}return f(4);",
+        "fn f(x:i64)->i64{if x%3>2{return 4/0;}return x;}return f(4);",
+        "fn f(x:i64)->i64{if x<0{return 1;}if x!=0{if x==0{return 1/0;}}return x;}return f(4);",
+    ] {
+        assert_eq!(
+            evaluate(src, &Policy::default(), true, false).outcome,
+            Ok(Some(Value::Int(4)))
+        );
+    }
+    for src in [
+        "fn f(x:i64)->i64{return 1/(x-x);}return f(3);",
+        "fn f(x:i64)->i64{return 1/(x%1);}return f(3);",
+    ] {
+        let r = evaluate(src, &Policy::default(), true, false);
+        assert!(r.exec_us.is_none());
+        assert_eq!(r.outcome.err().map(|e| e.reason), Some("DivisionByZero"));
+    }
+}
+
+#[test]
+fn a_later_predecessor_can_restore_a_normal_successor() {
+    let src = "fn f(x:bool)->i64{let d=0;if x{d=2;}return 10/d;}return f(true);";
+    assert_eq!(
+        evaluate(src, &Policy::default(), true, false).outcome,
+        Ok(Some(Value::Int(5)))
+    );
+    let trap = evaluate(
+        &src.replace("f(true)", "f(false)"),
+        &Policy::default(),
+        true,
+        false,
+    );
+    assert!(trap.exec_us.is_some());
+    assert_eq!(trap.outcome.err().map(|e| e.reason), Some("DivisionByZero"));
+}
+#[test]
+fn negation_preserves_signed_zero() {
+    let r = evaluate("let v=0.0;return -v;", &Policy::default(), true, false);
+    assert!(matches!(r.outcome,Ok(Some(Value::Float(v))) if v.to_bits()==(-0.0_f64).to_bits()));
+}
+
+#[test]
+fn trace_size_does_not_change_verdict() {
+    let mut src = "let sum=0;".to_string();
+    src.push_str(&"sum=sum+1;".repeat(290));
+    src.push_str("return sum;");
+    let plain = evaluate(&src, &Policy::default(), true, false);
+    let traced = evaluate(&src, &Policy::default(), true, true);
+    assert_eq!(plain.outcome, Ok(Some(Value::Int(290))));
+    assert_eq!(plain.outcome, traced.outcome);
+    assert!(
+        traced
+            .trace
+            .is_some_and(|s| s.len() <= 1_000_000 && s.ends_with("[trace truncated]\n"))
+    );
+}

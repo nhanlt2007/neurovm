@@ -24,7 +24,7 @@ pub enum Json {
     Str(String),
     Num(String),
     Bool(bool),
-    Array,
+    Array { _items: Vec<Json> },
     Null,
 }
 impl Json {
@@ -43,36 +43,42 @@ impl Json {
         }
     }
 }
-struct Parser<'a>(&'a str);
+struct Parser<'a> {
+    rest: &'a str,
+    remaining: usize,
+}
 pub fn parse(input: &str) -> Option<Json> {
-    let mut p = Parser(input);
+    let mut p = Parser {
+        rest: input,
+        remaining: 16_384,
+    };
     let value = p.value(0)?;
     p.ws();
-    p.0.is_empty().then_some(value)
+    p.rest.is_empty().then_some(value)
 }
 impl Parser<'_> {
     fn ws(&mut self) {
-        self.0 = self.0.trim_start_matches([' ', '\r', '\t', '\n'])
+        self.rest = self.rest.trim_start_matches([' ', '\r', '\t', '\n'])
     }
     fn take(&mut self, s: &str) -> bool {
-        if let Some(rest) = self.0.strip_prefix(s) {
-            self.0 = rest;
+        if let Some(rest) = self.rest.strip_prefix(s) {
+            self.rest = rest;
             true
         } else {
             false
         }
     }
     fn next(&mut self) -> Option<char> {
-        let c = self.0.chars().next()?;
-        self.0 = &self.0[c.len_utf8()..];
+        let c = self.rest.chars().next()?;
+        self.rest = &self.rest[c.len_utf8()..];
         Some(c)
     }
     fn hex(&mut self) -> Option<u32> {
-        let s = self.0.get(..4)?;
+        let s = self.rest.get(..4)?;
         if !s.bytes().all(|b| b.is_ascii_hexdigit()) {
             return None;
         }
-        self.0 = &self.0[4..];
+        self.rest = &self.rest[4..];
         u32::from_str_radix(s, 16).ok()
     }
     fn string(&mut self) -> Option<String> {
@@ -113,11 +119,12 @@ impl Parser<'_> {
         }
     }
     fn digits(&mut self) -> Option<()> {
-        let before = self.0.len();
-        self.0 = self.0.trim_start_matches(|c: char| c.is_ascii_digit());
-        (self.0.len() < before).then_some(())
+        let before = self.rest.len();
+        self.rest = self.rest.trim_start_matches(|c: char| c.is_ascii_digit());
+        (self.rest.len() < before).then_some(())
     }
     fn value(&mut self, depth: usize) -> Option<Json> {
+        self.remaining = self.remaining.checked_sub(1)?;
         if depth > 32 {
             return None;
         }
@@ -147,10 +154,11 @@ impl Parser<'_> {
             }
             Some(Json::Obj(m))
         } else if self.take("[") {
+            let mut items = vec![];
             self.ws();
             if !self.take("]") {
                 loop {
-                    self.value(depth + 1)?;
+                    items.push(self.value(depth + 1)?);
                     self.ws();
                     if self.take("]") {
                         break;
@@ -160,8 +168,8 @@ impl Parser<'_> {
                     }
                 }
             }
-            Some(Json::Array)
-        } else if self.0.starts_with('"') {
+            Some(Json::Array { _items: items })
+        } else if self.rest.starts_with('"') {
             self.string().map(Json::Str)
         } else if self.take("true") {
             Some(Json::Bool(true))
@@ -170,7 +178,7 @@ impl Parser<'_> {
         } else if self.take("null") {
             Some(Json::Null)
         } else {
-            let orig = self.0;
+            let orig = self.rest;
             self.take("-");
             if !self.take("0") {
                 self.digits()?
@@ -184,7 +192,7 @@ impl Parser<'_> {
                 }
                 self.digits()?
             }
-            Some(Json::Num(orig[..orig.len() - self.0.len()].into()))
+            Some(Json::Num(orig[..orig.len() - self.rest.len()].into()))
         }
     }
 }
@@ -205,5 +213,14 @@ mod tests {
             assert!(parse(s).is_none())
         }
         assert!(matches!(parse("\"\\ud83d\\ude00\""),Some(Json::Str(s)) if s=="😀"));
+    }
+
+    #[test]
+    fn bounded_input_and_strings() {
+        assert!(parse(&format!("[{}0]", "0,".repeat(16_384))).is_none());
+        assert!(parse(&format!("{}0{}", "[".repeat(33), "]".repeat(33))).is_none());
+        for value in ["simple", "á β 🦀", "\n\r\t\x00\x1f", "a\\b\"c"] {
+            assert!(matches!(parse(&quote(value)),Some(Json::Str(s)) if s==value));
+        }
     }
 }

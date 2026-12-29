@@ -5,7 +5,7 @@ pub(super) struct Token<'a> {
     pub line: usize,
 }
 pub(super) fn lex(source: &str) -> Result<Vec<Token<'_>>> {
-    if source.len() > 65536 || !source.is_ascii() {
+    if source.len() > super::SOURCE_LIMIT || !source.is_ascii() {
         return Err(Error::new(
             1,
             "SourceLimit",

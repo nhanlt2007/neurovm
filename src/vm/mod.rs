@@ -186,7 +186,13 @@ impl Executable {
                     stack.push(frame);
                     frame = next;
                 }
-                Code::Sin if p.allow_sin => r[d] = f64::from_bits(r[x]).sin().to_bits(),
+                Code::Sin if p.allow_sin => {
+                    let value = f64::from_bits(r[x]).sin();
+                    if !value.is_finite() {
+                        return Err(fail("Overflow"));
+                    }
+                    r[d] = value.to_bits()
+                }
                 Code::Sin | Code::Denied => return Err(fail("UnauthorizedCapability")),
                 Code::Return => {
                     let v = r[d];

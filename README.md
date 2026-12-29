@@ -56,7 +56,7 @@ AI code -> Parser -> Typed CFG IR -> Interval verifier -> Fuel-metered VM -> Rec
 ```
 
 1. The [frontend](src/frontend) lowers brace-delimited source directly into a [typed register CFG](src/ir). Each instruction has a source line. Conditional branches have true and false successors.
-2. The [verifier](src/verifier) propagates closed i64 intervals with a worklist, joins predecessors, widens at back edges and refines integer comparisons on branches. It checks fixed array lengths, certain arithmetic faults and the capability allowlist. It tracks f64 constants and treats other floats as unknown.
+2. The [verifier](src/verifier) first checks register types, jump targets, frame signatures and argument ranges. It then propagates closed i64 intervals with a worklist, joins predecessors, widens at back edges and refines integer comparisons on branches. It checks fixed array lengths, certain arithmetic faults and the capability allowlist. It tracks f64 constants and treats other floats as unknown.
 3. The [VM](src/vm) lowers verified instructions to eight-byte words with separate constants and source lines. It uses an explicit stack and checks arithmetic, addresses, capabilities, call depth, storage and fuel at runtime.
 
 **What verified means.** The analysis found no rejecting condition under its abstract model. Array contents and function results can be unknown. An accepted program can still trap. The verifier scans every function and enforces capability policy even in dead code. Path imprecision can cause conservative rejections.
@@ -86,7 +86,7 @@ Install the binary on the MCP host's PATH. Merge this into the project's [Claude
 }
 ```
 
-The server implements the [MCP initialization handshake](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle), ping, tool discovery and tool calls over newline-delimited JSON-RPC 2.0. Both tools take `source` and an optional `strict_bounded_loops` boolean. Host quotas are fixed. Example request after initialization:
+The server implements the [MCP initialization handshake](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle), ping, tool discovery and tool calls over newline-delimited JSON-RPC 2.0. Both tools take `source` and an optional `strict_bounded_loops` boolean. Host quotas are fixed. Send `initialize` with `protocolVersion`, `capabilities` and `clientInfo` (name and version), then `notifications/initialized` before calling a tool. The following request evaluates a product after initialization.
 
 ```json
 {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"neurovm_verify_and_run","arguments":{"source":"return 6 * 7;","strict_bounded_loops":true}}}
@@ -100,11 +100,11 @@ The [checked-in report](benchmarks/eval_report.json) records a macOS ARM64 relea
 
 | Phase | Samples | p50 (µs) | p95 (µs) | p99 (µs) |
 | --- | ---: | ---: | ---: | ---: |
-| Parse and verify | 3,030 | 0.875 | 10.792 | 18.042 |
-| Lower and execute | 1,818 | 1.167 | 263.083 | 344.542 |
-| Total evaluation | 3,030 | 1.084 | 251.042 | 308.166 |
+| Parse and verify | 3,030 | 0.792 | 7.250 | 12.917 |
+| Lower and execute | 1,818 | 0.708 | 227.834 | 250.167 |
+| Total evaluation | 3,030 | 0.958 | 217.666 | 248.708 |
 
-Each case gets one warmup and 101 measured runs. Percentiles use nearest rank across pooled samples. Execution includes runtime traps and excludes static rejections. Total evaluation excludes process startup, JSON transport and client latency. Latency depends on the machine and workload. The suite makes no end-to-end latency guarantee.
+Each case gets one warmup and 101 measured runs. The [scoring rules](benchmarks/README.md) require all measured attempts to match the expected phase and reason for an adverse case to count as a true positive. Percentiles use nearest rank across pooled samples. Execution includes runtime traps and excludes static rejections. Total evaluation excludes process startup, JSON transport and client latency. Latency depends on the machine and workload. The suite makes no end-to-end latency guarantee.
 
 Run `cargo run --release -- bench` to regenerate the report. [Expected outcomes](src/cases.rs) specify a result or an exact failure phase and reason. Any mismatch or inconsistent fuel or memory count fails the benchmark. Each [CI run](https://github.com/nhanlt2007/neurovm/actions/workflows/ci.yml) uploads separate reports and binaries by runner.
 
@@ -114,6 +114,7 @@ Run `cargo run --release -- bench` to regenerate the report. [Expected outcomes]
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test --workspace
+cargo test --workspace --release
 cargo run --release -- bench
 ```
 

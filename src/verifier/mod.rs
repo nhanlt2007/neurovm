@@ -1,5 +1,6 @@
 //! Forward fixed point over reachable instruction PCs. Widen only back edges.
 mod interval;
+mod structure;
 use crate::{Error, Policy, Result, ir::*};
 use interval::*;
 use std::{collections::VecDeque, fmt::Write};
@@ -18,7 +19,12 @@ fn transfer(f: &Function, i: &Inst, s: &mut [Range]) -> Result<()> {
         Binary(d, b, x, y) => {
             let rhs = s[y as usize];
             let float = f.types[x as usize] == Type::Float;
-            let v = s[x as usize].binary(b, rhs, float);
+            // Correlation is exact for identical operands. Guest floats are finite.
+            let v = match (x == y, b) {
+                (true, Bin::Eq | Bin::Le | Bin::Ge) => Ok(Range::val(1)),
+                (true, Bin::Ne | Bin::Lt | Bin::Gt | Bin::Sub) => Ok(Range::val(0)),
+                _ => s[x as usize].binary(b, rhs, float),
+            };
             s[d as usize] = v.unwrap_or(TOP);
             if let Err(reason) = v {
                 let mut err = diagnostic(i, y, rhs, reason, &format!("{b:?} cannot succeed"));
@@ -184,7 +190,11 @@ fn analyze(
         };
         let i = &f.code[pc];
         // Wait for convergence before reporting faults. A later predecessor may widen the state.
-        let _ = transfer(f, i, &mut out);
+        // A certain trap has no normal successor. If later inputs widen,
+        // the worklist revisits this instruction with the new state.
+        if transfer(f, i, &mut out).is_err() {
+            continue;
+        }
         for (edge, target) in i.op.successors(pc).into_iter().enumerate() {
             let Some(t) = target else { continue };
             let mut next = out.clone();
@@ -193,8 +203,12 @@ fn analyze(
             }
             let changed = if let Some(old) = &mut states[t] {
                 let mut any = false;
-                for (a, b) in old.iter_mut().zip(next) {
-                    let join = a.join(b, t <= pc);
+                for ((a, b), ty) in old.iter_mut().zip(next).zip(&f.types) {
+                    let join = match ty {
+                        Type::Float if *a != b => TOP,
+                        Type::Bool => a.join(b, false),
+                        _ => a.join(b, t <= pc),
+                    };
                     any |= *a != join;
                     *a = join;
                 }
@@ -209,11 +223,15 @@ fn analyze(
             }
         }
     }
+    const TRUNCATED: &str = "[trace truncated]\n";
+    let mut tracing = trace.as_ref().is_some_and(|s| !s.ends_with(TRUNCATED));
     for (pc, (i, state)) in f.code.iter().zip(states).enumerate() {
-        if let Some(log) = trace {
-            if log.len() > 1_000_000 {
-                return Err(limit());
-            }
+        const MAX_TRACE: usize = 1_000_000;
+        if tracing
+            && let Some(log) = trace
+            && log.len() + TRUNCATED.len() <= MAX_TRACE
+        {
+            let start = log.len();
             let _ = write!(
                 log,
                 "{}:{pc} L{} {:?} -> {:?} ",
@@ -245,7 +263,13 @@ fn analyze(
             } else {
                 log.push_str("unreachable")
             }
-            log.push('\n')
+            log.push('\n');
+            if log.len() + TRUNCATED.len() > MAX_TRACE {
+                log.truncate(start);
+                log.push_str(TRUNCATED);
+                // Keep error detection independent of tracing.
+                tracing = false;
+            }
         }
         if let Some(mut s) = state {
             transfer(f, i, &mut s)?
@@ -254,6 +278,7 @@ fn analyze(
     Ok(())
 }
 pub fn verify(program: &Program, p: &Policy, trace: &mut Option<String>) -> Result<()> {
+    structure::validate(program)?;
     let mut budget = 12_000_000;
     for (id, f) in program.functions.iter().enumerate() {
         analyze(f, id, p, trace, &mut budget)?

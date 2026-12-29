@@ -66,6 +66,11 @@ impl Range {
                 (a * d).max(a * e).max(c * d).max(c * e),
             ),
             Div | Rem if d == 0 && e == 0 => return Err("DivisionByZero"),
+            Rem => {
+                // Successful remainders have the sign of the dividend.
+                let bound = d.abs().max(e.abs()) - 1;
+                (a.min(0).max(-bound), c.max(0).min(bound))
+            }
             Div if d > 0 || e < 0 => (
                 (a / d).min(a / e).min(c / d).min(c / e),
                 (a / d).max(a / e).max(c / d).max(c / e),
@@ -109,10 +114,77 @@ pub(super) fn refine(b: Bin, yes: bool, x: &mut Range, y: &mut Range) {
             x.1 = x.1.min(y.1.saturating_sub(step));
             y.0 = y.0.max(x.0.saturating_add(step))
         }
+        Ne => {
+            if x.0 == x.1 {
+                if y.0 == x.0 {
+                    y.0 = y.0.saturating_add(1)
+                } else if y.1 == x.0 {
+                    y.1 = y.1.saturating_sub(1)
+                }
+            }
+            if y.0 == y.1 {
+                if x.0 == y.0 {
+                    x.0 = x.0.saturating_add(1)
+                } else if x.1 == y.0 {
+                    x.1 = x.1.saturating_sub(1)
+                }
+            }
+        }
         Eq => {
             *x = Range(x.0.max(y.0), x.1.min(y.1));
             *y = *x
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Bin::*;
+    fn contains(r: Range, x: i64) -> bool {
+        r.0 <= x && x <= r.1
+    }
+
+    #[test]
+    fn interval_operations_cover_concrete_results() {
+        // Exhaust all intervals on this small domain and sample both i64 boundaries.
+        let samples = [MIN, MIN + 1, -3, -2, -1, 0, 1, 2, 3, MAX - 1, MAX];
+        let mut ranges = vec![];
+        for (i, &lo) in samples.iter().enumerate() {
+            for &hi in &samples[i..] {
+                ranges.push(Range(lo, hi));
+            }
+        }
+        for &a in &ranges {
+            for &b in &ranges {
+                for op in [Add, Sub, Mul, Div, Rem, Lt, Le, Gt, Ge, Eq, Ne] {
+                    let result = a.binary(op, b, false);
+                    for &x in samples.iter().filter(|&&x| contains(a, x)) {
+                        for &y in samples.iter().filter(|&&y| contains(b, y)) {
+                            let Ok(z) = vm::integer(op, x, y) else {
+                                continue;
+                            };
+                            assert!(
+                                result.is_ok_and(|r| contains(r, z)),
+                                "{a} {op:?} {b}: {x}, {y} -> {z}, got {result:?}"
+                            );
+                            if matches!(op, Lt | Le | Gt | Ge | Eq | Ne) {
+                                let (mut l, mut r) = (a, b);
+                                refine(op, z != 0, &mut l, &mut r);
+                                assert!(
+                                    contains(l, x) && contains(r, y),
+                                    "{a} {op:?} {b}: {x}, {y}"
+                                );
+                            }
+                        }
+                    }
+                }
+                for widen in [true, false] {
+                    let join = a.join(b, widen);
+                    assert!([a.0, a.1, b.0, b.1].into_iter().all(|x| contains(join, x)));
+                }
+            }
+        }
     }
 }

@@ -113,7 +113,9 @@ pub fn dispatch() -> Result<u8> {
         Box::new(File::open(file)?)
     };
     let mut src = String::new();
-    reader.take(65537).read_to_string(&mut src)?;
+    reader
+        .take(neurovm::frontend::SOURCE_LIMIT as u64 + 1)
+        .read_to_string(&mut src)?;
     let r = evaluate(&src, &p, cmd != "verify", trace);
     if let Some(log) = &r.trace {
         writeln!(
