@@ -111,27 +111,27 @@ The [five-platform release](https://github.com/nhanlt2007/neurovm/releases/tag/v
 
 | JIT first use (µs) | Samples | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |
-| Lowering and native compilation | 2626 | 2.250 | 4.333 | 6.250 |
-| Parse through first execution | 2626 | 6.875 | 12.417 | 15.208 |
-| Compilation per CLI process | 26 | 11.291 | 15.834 | 16.666 |
-| First evaluation per CLI process | 26 | 29.292 | 43.792 | 58.167 |
-| Parent launch through CLI exit | 26 | 3087.250 | 3859.500 | 4105.417 |
+| Lowering and native compilation | 2626 | 2.083 | 4.416 | 8.250 |
+| Parse through first execution | 2626 | 6.208 | 11.375 | 20.584 |
+| Compilation per CLI process | 26 | 7.834 | 10.750 | 11.917 |
+| First evaluation per CLI process | 26 | 24.375 | 33.833 | 35.084 |
+| Parent launch through CLI exit | 26 | 2852.458 | 3693.000 | 4001.833 |
 
 The last row includes process creation, file I/O, output capture and exit. The other rows use internal timers. Each of the 26 CLI observations comes from a separate process with one program and no warmup. At this sample size p99 is the slowest input. Warm samples include fresh parsing and verification with a one-entry code cache. Warm and all-case cold columns below include all 42 programs. Each column uses 4,242 evaluations per configuration.
 
 | Configuration | Warm p50 (µs) | Warm p95 (µs) | Warm p99 (µs) | Cold p95 (µs) | Cold p99 (µs) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interpreter-only build | 0.459 | 3.667 | 5.083 | 4.458 | 6.000 |
-| Default build, interpreter | 0.625 | 4.375 | 6.125 | 5.417 | 6.541 |
-| Default build, single-pass JIT | 0.459 | 2.542 | 4.125 | 11.500 | 14.458 |
+| Interpreter-only build | 0.458 | 4.125 | 10.292 | 4.625 | 10.209 |
+| Default build, interpreter | 0.500 | 4.333 | 4.542 | 4.583 | 5.041 |
+| Default build, single-pass JIT | 0.459 | 2.792 | 4.250 | 9.917 | 17.500 |
 
 These three extra workloads are separate from the 42-case score. Speedup divides default-build interpreter warm p50 by JIT warm p50.
 
 | Workload | Interpreter-only p50 (µs) | Interpreter p50 (µs) | JIT p50 (µs) | Speedup |
 | --- | ---: | ---: | ---: | ---: |
-| 2,048-term dot product | 89.209 | 129.708 | 12.250 | 10.59× |
-| Sieve below 512 | 29.292 | 30.250 | 5.917 | 5.11× |
-| 100 × 100 nested loops | 234.250 | 202.625 | 20.375 | 9.94× |
+| 2,048-term dot product | 96.500 | 89.250 | 12.042 | 7.41× |
+| Sieve below 512 | 29.041 | 29.083 | 5.834 | 4.99× |
+| 100 × 100 nested loops | 202.667 | 233.458 | 19.792 | 11.80× |
 
 Run `neurovm bench` to compare the interpreter and single-pass JIT. Use `neurovm bench --backend cranelift` to measure optimizing compilation separately. The [methodology](benchmarks/README.md) explains the independent binary checks, memory-case fuel policy and nearest-rank percentiles. Timings depend on the program and host. Tracing and optimizing compilation can cost substantially more.
 

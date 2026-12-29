@@ -24,139 +24,139 @@
   "mismatches": 0,
   "verify_us": {
     "n": 4242,
-    "p50": 0.5,
-    "p95": 3.125,
-    "p99": 4.875
+    "p50": 0.458,
+    "p95": 2.625,
+    "p99": 3.916
   },
   "exec_us": {
     "n": 2626,
-    "p50": 0.167,
-    "p95": 2.792,
-    "p99": 3.625
+    "p50": 0.125,
+    "p95": 1.958,
+    "p99": 2.625
   },
   "elapsed_us": {
     "n": 4242,
-    "p50": 0.625,
-    "p95": 4.375,
-    "p99": 6.125
+    "p50": 0.5,
+    "p95": 4.333,
+    "p99": 4.542
   },
   "first_pass_us": {
     "n": 42,
-    "p50": 2.25,
-    "p95": 14.791,
-    "p99": 78.708
+    "p50": 2.042,
+    "p95": 15.834,
+    "p99": 68.625
   },
   "cold_us": {
     "n": 4242,
-    "p50": 0.708,
-    "p95": 5.417,
-    "p99": 6.541
+    "p50": 0.542,
+    "p95": 4.583,
+    "p99": 5.041
   },
   "cold_executed_us": {
     "n": 2626,
-    "p50": 1.709,
-    "p95": 5.875,
-    "p99": 7.0
+    "p50": 1.417,
+    "p95": 4.667,
+    "p99": 6.417
   },
   "compile_us": {
     "n": 2626,
-    "p50": 0.125,
-    "p95": 0.25,
-    "p99": 0.542
+    "p50": 0.083,
+    "p95": 0.167,
+    "p99": 0.458
   },
   "workloads": {
     "matrix_dot": {
       "result": "1431655424",
       "matched": true,
-      "cold_us": 135.833,
+      "cold_us": 97.542,
       "fuel_used": 38995,
       "peak_mem_bytes": 32992,
       "verify_us": {
         "n": 101,
-        "p50": 3.25,
-        "p95": 11.334,
-        "p99": 22.292
+        "p50": 2.458,
+        "p95": 2.75,
+        "p99": 3.834
       },
       "exec_us": {
         "n": 101,
-        "p50": 125.75,
-        "p95": 142.084,
-        "p99": 200.584
+        "p50": 86.666,
+        "p95": 90.125,
+        "p99": 103.208
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 129.708,
-        "p95": 158.416,
-        "p99": 204.834
+        "p50": 89.25,
+        "p95": 93.084,
+        "p99": 106.208
       }
     },
     "prime_sieve": {
       "result": "97",
       "matched": true,
-      "cold_us": 51.5,
+      "cold_us": 37.166,
       "fuel_used": 10763,
       "peak_mem_bytes": 4304,
       "verify_us": {
         "n": 101,
-        "p50": 2.916,
-        "p95": 7.084,
-        "p99": 21.125
+        "p50": 2.791,
+        "p95": 3.416,
+        "p99": 3.5
       },
       "exec_us": {
         "n": 101,
-        "p50": 27.25,
-        "p95": 36.0,
-        "p99": 82.958
+        "p50": 26.167,
+        "p95": 29.0,
+        "p99": 31.125
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 30.25,
-        "p95": 45.459,
-        "p99": 98.833
+        "p50": 29.083,
+        "p95": 32.291,
+        "p99": 34.625
       }
     },
     "nested_loops": {
       "result": "24502500",
       "matched": true,
-      "cold_us": 208.25,
+      "cold_us": 233.292,
       "fuel_used": 71110,
       "peak_mem_bytes": 176,
       "verify_us": {
         "n": 101,
-        "p50": 2.375,
-        "p95": 4.875,
-        "p99": 10.25
+        "p50": 3.292,
+        "p95": 8.875,
+        "p99": 13.208
       },
       "exec_us": {
         "n": 101,
-        "p50": 200.166,
-        "p95": 294.75,
-        "p99": 298.666
+        "p50": 229.875,
+        "p95": 274.75,
+        "p99": 289.542
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 202.625,
-        "p95": 299.166,
-        "p99": 308.292
+        "p50": 233.458,
+        "p95": 284.333,
+        "p99": 295.792
       }
     }
   },
   "payloads": [
     {
       "name": "01_fibonacci",
-      "cold_us": 78.708,
-      "compile_us": 17.375,
+      "cold_us": 68.625,
+      "compile_us": 0.458,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 2.292,
-        "p95": 4.167,
-        "p99": 9.417
+        "p50": 2.0,
+        "p95": 3.667,
+        "p99": 6.417
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.125,
-        "p95": 0.291,
-        "p99": 2.041
+        "p50": 0.083,
+        "p95": 0.208,
+        "p99": 0.917
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -170,38 +170,38 @@
       "peak_mem_bytes": 144,
       "verify_us": {
         "n": 101,
-        "p50": 1.584,
-        "p95": 1.709,
-        "p99": 2.875
+        "p50": 1.417,
+        "p95": 1.625,
+        "p99": 8.458
       },
       "exec_us": {
         "n": 101,
-        "p50": 0.375,
-        "p95": 0.375,
+        "p50": 0.333,
+        "p95": 0.334,
         "p99": 0.417
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 2.042,
-        "p95": 2.208,
-        "p99": 3.375
+        "p50": 1.834,
+        "p95": 2.291,
+        "p99": 8.917
       }
     },
     {
       "name": "02_matrix_dot",
-      "cold_us": 10.167,
-      "compile_us": 0.541,
+      "cold_us": 15.834,
+      "compile_us": 0.375,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 3.833,
+        "p50": 3.25,
         "p95": 5.375,
-        "p99": 6.75
+        "p99": 15.834
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.166,
-        "p95": 0.208,
-        "p99": 0.541
+        "p50": 0.125,
+        "p95": 0.166,
+        "p99": 0.542
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -215,38 +215,38 @@
       "peak_mem_bytes": 288,
       "verify_us": {
         "n": 101,
-        "p50": 3.167,
-        "p95": 3.25,
-        "p99": 3.292
+        "p50": 2.667,
+        "p95": 3.291,
+        "p99": 3.416
       },
       "exec_us": {
         "n": 101,
-        "p50": 0.334,
-        "p95": 0.375,
-        "p99": 0.458
+        "p50": 0.292,
+        "p95": 0.333,
+        "p99": 0.375
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 3.625,
-        "p95": 3.708,
-        "p99": 3.833
+        "p50": 3.042,
+        "p95": 3.75,
+        "p99": 3.875
       }
     },
     {
       "name": "03_binary_search",
-      "cold_us": 14.791,
-      "compile_us": 0.625,
+      "cold_us": 12.333,
+      "compile_us": 0.5,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 5.875,
-        "p95": 7.042,
-        "p99": 9.25
+        "p50": 4.708,
+        "p95": 5.333,
+        "p99": 9.5
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.167,
-        "p95": 0.25,
-        "p99": 0.916
+        "p50": 0.125,
+        "p95": 0.167,
+        "p99": 0.5
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -260,38 +260,38 @@
       "peak_mem_bytes": 392,
       "verify_us": {
         "n": 101,
-        "p50": 4.834,
-        "p95": 5.792,
-        "p99": 5.833
+        "p50": 3.875,
+        "p95": 4.0,
+        "p99": 4.167
       },
       "exec_us": {
         "n": 101,
-        "p50": 0.709,
-        "p95": 0.875,
-        "p99": 0.917
+        "p50": 0.541,
+        "p95": 0.542,
+        "p99": 0.667
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 5.667,
-        "p95": 6.791,
-        "p99": 6.792
+        "p50": 4.5,
+        "p95": 4.666,
+        "p99": 4.792
       }
     },
     {
       "name": "04_variance",
-      "cold_us": 7.666,
-      "compile_us": 0.791,
+      "cold_us": 5.167,
+      "compile_us": 0.542,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 2.125,
-        "p95": 3.125,
-        "p99": 4.834
+        "p50": 1.833,
+        "p95": 2.458,
+        "p99": 5.167
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.208,
-        "p95": 0.292,
-        "p99": 0.791
+        "p50": 0.125,
+        "p95": 0.208,
+        "p99": 0.542
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -305,38 +305,38 @@
       "peak_mem_bytes": 360,
       "verify_us": {
         "n": 101,
-        "p50": 1.417,
-        "p95": 1.709,
-        "p99": 1.792
+        "p50": 1.292,
+        "p95": 1.583,
+        "p99": 2.042
       },
       "exec_us": {
         "n": 101,
-        "p50": 0.292,
-        "p95": 0.375,
-        "p99": 0.375
+        "p50": 0.25,
+        "p95": 0.333,
+        "p99": 0.417
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 1.834,
-        "p95": 2.209,
-        "p99": 2.25
+        "p50": 1.667,
+        "p95": 2.042,
+        "p99": 5.75
       }
     },
     {
       "name": "05_gcd",
-      "cold_us": 5.708,
-      "compile_us": 0.416,
+      "cold_us": 5.041,
+      "compile_us": 0.417,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 1.75,
-        "p95": 3.292,
-        "p99": 4.667
+        "p50": 1.417,
+        "p95": 2.583,
+        "p99": 4.791
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.125,
-        "p95": 0.167,
-        "p99": 0.416
+        "p50": 0.083,
+        "p95": 0.125,
+        "p99": 1.583
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -350,38 +350,38 @@
       "peak_mem_bytes": 112,
       "verify_us": {
         "n": 101,
-        "p50": 1.5,
-        "p95": 1.625,
-        "p99": 1.75
+        "p50": 1.125,
+        "p95": 1.167,
+        "p99": 1.25
       },
       "exec_us": {
         "n": 101,
-        "p50": 0.125,
-        "p95": 0.167,
+        "p50": 0.084,
+        "p95": 0.125,
         "p99": 0.167
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 1.75,
-        "p95": 1.875,
-        "p99": 1.959
+        "p50": 1.292,
+        "p95": 1.416,
+        "p99": 1.417
       }
     },
     {
       "name": "06_factorial",
-      "cold_us": 4.75,
-      "compile_us": 0.417,
+      "cold_us": 4.5,
+      "compile_us": 0.666,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 2.125,
-        "p95": 3.166,
-        "p99": 3.916
+        "p50": 1.541,
+        "p95": 2.583,
+        "p99": 2.875
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.167,
-        "p95": 0.25,
-        "p99": 1.375
+        "p50": 0.125,
+        "p95": 0.209,
+        "p99": 1.333
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -395,38 +395,38 @@
       "peak_mem_bytes": 792,
       "verify_us": {
         "n": 101,
-        "p50": 1.208,
-        "p95": 1.25,
-        "p99": 1.292
+        "p50": 0.875,
+        "p95": 1.584,
+        "p99": 11.5
       },
       "exec_us": {
         "n": 101,
-        "p50": 0.541,
-        "p95": 0.584,
-        "p99": 0.625
+        "p50": 0.375,
+        "p95": 0.5,
+        "p99": 0.958
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 1.875,
-        "p95": 1.959,
-        "p99": 2.0
+        "p50": 1.375,
+        "p95": 2.25,
+        "p99": 14.708
       }
     },
     {
       "name": "07_sine",
-      "cold_us": 1.708,
-      "compile_us": 0.25,
+      "cold_us": 1.375,
+      "compile_us": 0.209,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 0.417,
+        "p50": 0.375,
         "p95": 0.459,
-        "p99": 1.708
+        "p99": 1.375
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.083,
-        "p95": 0.084,
-        "p99": 0.084
+        "p50": 0.042,
+        "p95": 0.083,
+        "p99": 0.125
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -440,9 +440,9 @@
       "peak_mem_bytes": 64,
       "verify_us": {
         "n": 101,
-        "p50": 0.25,
-        "p95": 0.25,
-        "p99": 0.25
+        "p50": 0.167,
+        "p95": 0.209,
+        "p99": 0.209
       },
       "exec_us": {
         "n": 101,
@@ -452,26 +452,26 @@
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 0.375,
-        "p95": 0.416,
-        "p99": 0.417
+        "p50": 0.291,
+        "p95": 0.292,
+        "p99": 0.375
       }
     },
     {
       "name": "08_prime",
-      "cold_us": 10.416,
-      "compile_us": 0.667,
+      "cold_us": 9.667,
+      "compile_us": 0.625,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 6.041,
-        "p95": 10.375,
-        "p99": 13.042
+        "p50": 4.584,
+        "p95": 4.958,
+        "p99": 8.416
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.208,
-        "p95": 0.334,
-        "p99": 1.125
+        "p50": 0.125,
+        "p95": 0.167,
+        "p99": 0.625
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -485,38 +485,38 @@
       "peak_mem_bytes": 232,
       "verify_us": {
         "n": 101,
-        "p50": 2.083,
-        "p95": 2.458,
-        "p99": 2.625
+        "p50": 1.708,
+        "p95": 1.75,
+        "p99": 1.75
       },
       "exec_us": {
         "n": 101,
-        "p50": 3.166,
-        "p95": 3.667,
-        "p99": 3.75
+        "p50": 2.583,
+        "p95": 2.625,
+        "p99": 2.667
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 5.666,
-        "p95": 6.291,
-        "p99": 6.417
+        "p50": 4.417,
+        "p95": 4.459,
+        "p99": 4.541
       }
     },
     {
       "name": "09_triangular",
-      "cold_us": 16.0,
-      "compile_us": 0.5,
+      "cold_us": 5.292,
+      "compile_us": 0.375,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 4.0,
-        "p95": 4.708,
-        "p99": 6.333
+        "p50": 3.125,
+        "p95": 4.166,
+        "p99": 6.875
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.125,
-        "p95": 0.166,
-        "p99": 0.25
+        "p50": 0.083,
+        "p95": 0.084,
+        "p99": 0.167
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -530,38 +530,38 @@
       "peak_mem_bytes": 120,
       "verify_us": {
         "n": 101,
-        "p50": 1.25,
-        "p95": 1.417,
-        "p99": 1.459
+        "p50": 1.0,
+        "p95": 1.042,
+        "p99": 1.084
       },
       "exec_us": {
         "n": 101,
-        "p50": 2.5,
-        "p95": 2.875,
-        "p99": 2.917
+        "p50": 1.917,
+        "p95": 1.959,
+        "p99": 2.0
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 3.959,
-        "p95": 4.375,
-        "p99": 4.458
+        "p50": 2.959,
+        "p95": 3.042,
+        "p99": 3.125
       }
     },
     {
       "name": "10_nested",
-      "cold_us": 7.375,
-      "compile_us": 0.542,
+      "cold_us": 5.917,
+      "compile_us": 0.334,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 3.125,
-        "p95": 3.625,
-        "p99": 6.375
+        "p50": 2.5,
+        "p95": 2.583,
+        "p99": 4.709
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.125,
-        "p95": 0.167,
-        "p99": 0.25
+        "p50": 0.083,
+        "p95": 0.125,
+        "p99": 0.166
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -575,38 +575,38 @@
       "peak_mem_bytes": 176,
       "verify_us": {
         "n": 101,
-        "p50": 2.375,
-        "p95": 2.792,
-        "p99": 2.875
+        "p50": 1.917,
+        "p95": 1.959,
+        "p99": 2.0
       },
       "exec_us": {
         "n": 101,
-        "p50": 0.5,
-        "p95": 0.584,
-        "p99": 0.584
+        "p50": 0.375,
+        "p95": 0.375,
+        "p99": 0.417
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 2.917,
-        "p95": 3.5,
-        "p99": 3.542
+        "p50": 2.375,
+        "p95": 2.417,
+        "p99": 2.417
       }
     },
     {
       "name": "11_spin",
-      "cold_us": 2.167,
-      "compile_us": 0.333,
+      "cold_us": 1.459,
+      "compile_us": 0.167,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 0.791,
-        "p95": 0.958,
-        "p99": 2.5
+        "p50": 0.542,
+        "p95": 0.584,
+        "p99": 0.791
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.084,
-        "p95": 0.125,
-        "p99": 0.333
+        "p50": 0.042,
+        "p95": 0.084,
+        "p99": 0.084
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -620,38 +620,38 @@
       "peak_mem_bytes": 64,
       "verify_us": {
         "n": 101,
-        "p50": 0.417,
-        "p95": 0.459,
-        "p99": 0.5
+        "p50": 0.292,
+        "p95": 0.334,
+        "p99": 0.334
       },
       "exec_us": {
         "n": 101,
-        "p50": 0.125,
-        "p95": 0.166,
-        "p99": 0.209
+        "p50": 0.083,
+        "p95": 0.084,
+        "p99": 0.125
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 0.666,
-        "p95": 0.667,
-        "p99": 0.792
+        "p50": 0.458,
+        "p95": 0.5,
+        "p99": 0.541
       }
     },
     {
       "name": "12_stalled",
-      "cold_us": 2.625,
-      "compile_us": 0.459,
+      "cold_us": 2.708,
+      "compile_us": 0.209,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 1.042,
-        "p95": 1.25,
-        "p99": 2.75
+        "p50": 0.833,
+        "p95": 0.958,
+        "p99": 1.959
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.125,
-        "p95": 0.125,
-        "p99": 0.208
+        "p50": 0.042,
+        "p95": 0.084,
+        "p99": 0.125
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -665,38 +665,38 @@
       "peak_mem_bytes": 96,
       "verify_us": {
         "n": 101,
-        "p50": 0.667,
-        "p95": 0.75,
-        "p99": 0.792
+        "p50": 0.542,
+        "p95": 0.542,
+        "p99": 0.584
       },
       "exec_us": {
         "n": 101,
-        "p50": 0.167,
-        "p95": 0.209,
-        "p99": 0.25
+        "p50": 0.125,
+        "p95": 0.167,
+        "p99": 0.167
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 0.917,
-        "p95": 1.042,
-        "p99": 1.084
+        "p50": 0.75,
+        "p95": 0.792,
+        "p99": 0.792
       }
     },
     {
       "name": "13_huge_range",
-      "cold_us": 3.792,
-      "compile_us": 0.417,
+      "cold_us": 5.5,
+      "compile_us": 0.167,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 1.209,
-        "p95": 1.583,
-        "p99": 3.792
+        "p50": 1.041,
+        "p95": 1.167,
+        "p99": 2.0
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.084,
-        "p95": 0.125,
-        "p99": 0.208
+        "p50": 0.083,
+        "p95": 0.084,
+        "p99": 0.084
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -710,38 +710,38 @@
       "peak_mem_bytes": 104,
       "verify_us": {
         "n": 101,
-        "p50": 0.875,
-        "p95": 1.042,
-        "p99": 1.125
+        "p50": 0.75,
+        "p95": 0.958,
+        "p99": 0.958
       },
       "exec_us": {
         "n": 101,
-        "p50": 0.125,
-        "p95": 0.166,
-        "p99": 0.167
+        "p50": 0.084,
+        "p95": 0.125,
+        "p99": 0.125
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 1.084,
-        "p95": 1.292,
-        "p99": 1.375
+        "p50": 0.917,
+        "p95": 1.167,
+        "p99": 1.208
       }
     },
     {
       "name": "14_recursive",
-      "cold_us": 5.916,
-      "compile_us": 0.333,
+      "cold_us": 3.75,
+      "compile_us": 0.125,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 2.667,
-        "p95": 3.292,
-        "p99": 5.916
+        "p50": 2.166,
+        "p95": 2.5,
+        "p99": 3.75
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.125,
-        "p95": 0.167,
-        "p99": 0.208
+        "p50": 0.083,
+        "p95": 0.084,
+        "p99": 0.125
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -755,38 +755,38 @@
       "peak_mem_bytes": 3584,
       "verify_us": {
         "n": 101,
-        "p50": 0.458,
-        "p95": 0.542,
-        "p99": 0.584
+        "p50": 0.375,
+        "p95": 0.417,
+        "p99": 0.459
       },
       "exec_us": {
         "n": 101,
-        "p50": 2.041,
-        "p95": 2.458,
-        "p99": 2.542
+        "p50": 1.584,
+        "p95": 1.917,
+        "p99": 2.083
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 2.542,
-        "p95": 3.084,
-        "p99": 3.166
+        "p50": 2.042,
+        "p95": 2.375,
+        "p99": 5.583
       }
     },
     {
       "name": "15_allocation",
-      "cold_us": 1.375,
-      "compile_us": 0.292,
+      "cold_us": 0.875,
+      "compile_us": 0.125,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 0.459,
-        "p95": 0.5,
-        "p99": 0.584
+        "p50": 0.334,
+        "p95": 0.375,
+        "p99": 0.542
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.083,
-        "p95": 0.125,
-        "p99": 0.125
+        "p50": 0.042,
+        "p95": 0.083,
+        "p99": 0.084
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -800,9 +800,54 @@
       "peak_mem_bytes": 0,
       "verify_us": {
         "n": 101,
-        "p50": 0.208,
-        "p95": 0.209,
-        "p99": 0.25
+        "p50": 0.167,
+        "p95": 0.208,
+        "p99": 0.209
+      },
+      "exec_us": {
+        "n": 101,
+        "p50": 0.041,
+        "p95": 0.042,
+        "p99": 0.042
+      },
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.25,
+        "p95": 0.292,
+        "p99": 0.292
+      }
+    },
+    {
+      "name": "16_aggregate",
+      "cold_us": 0.75,
+      "compile_us": 0.166,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.417,
+        "p95": 0.459,
+        "p99": 0.542
+      },
+      "compile_distribution_us": {
+        "n": 101,
+        "p50": 0.042,
+        "p95": 0.084,
+        "p99": 0.084
+      },
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "trap:MemoryQuotaExceeded",
+      "actual": "trap:MemoryQuotaExceeded",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 0,
+      "peak_mem_bytes": 0,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.25,
+        "p95": 0.25,
+        "p99": 0.292
       },
       "exec_us": {
         "n": 101,
@@ -812,31 +857,271 @@
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 0.292,
-        "p95": 0.333,
+        "p50": 0.333,
+        "p95": 0.375,
         "p99": 0.375
       }
     },
     {
-      "name": "16_aggregate",
-      "cold_us": 1.042,
-      "compile_us": 0.208,
+      "name": "17_read_end",
+      "cold_us": 4.208,
+      "compile_us": null,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.375,
+        "p95": 0.416,
+        "p99": 0.583
+      },
+      "compile_distribution_us": null,
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "reject:OutOfBounds",
+      "actual": "reject:OutOfBounds",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 0,
+      "peak_mem_bytes": 0,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.333,
+        "p95": 0.375,
+        "p99": 0.417
+      },
+      "exec_us": null,
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.334,
+        "p95": 0.375,
+        "p99": 0.417
+      }
+    },
+    {
+      "name": "18_negative_write",
+      "cold_us": 1.125,
+      "compile_us": null,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.417,
+        "p95": 0.458,
+        "p99": 0.5
+      },
+      "compile_distribution_us": null,
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "reject:OutOfBounds",
+      "actual": "reject:OutOfBounds",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 0,
+      "peak_mem_bytes": 0,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.375,
+        "p95": 0.417,
+        "p99": 0.417
+      },
+      "exec_us": null,
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.416,
+        "p95": 0.417,
+        "p99": 0.417
+      }
+    },
+    {
+      "name": "19_empty_array",
+      "cold_us": 0.542,
+      "compile_us": null,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.375,
+        "p95": 0.375,
+        "p99": 0.417
+      },
+      "compile_distribution_us": null,
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "reject:OutOfBounds",
+      "actual": "reject:OutOfBounds",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 0,
+      "peak_mem_bytes": 0,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.333,
+        "p95": 0.334,
+        "p99": 0.375
+      },
+      "exec_us": null,
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.334,
+        "p95": 0.375,
+        "p99": 0.375
+      }
+    },
+    {
+      "name": "20_computed_write",
+      "cold_us": 0.875,
+      "compile_us": null,
       "cold_distribution_us": {
         "n": 101,
         "p50": 0.5,
-        "p95": 0.583,
-        "p99": 0.584
+        "p95": 0.542,
+        "p99": 0.542
       },
-      "compile_distribution_us": {
-        "n": 101,
-        "p50": 0.083,
-        "p95": 0.125,
-        "p99": 0.125
-      },
+      "compile_distribution_us": null,
       "failed_cold_runs": 0,
       "max_fuel": 100000,
-      "expected": "trap:MemoryQuotaExceeded",
-      "actual": "trap:MemoryQuotaExceeded",
+      "expected": "reject:OutOfBounds",
+      "actual": "reject:OutOfBounds",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 0,
+      "peak_mem_bytes": 0,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.458,
+        "p95": 0.5,
+        "p99": 0.542
+      },
+      "exec_us": null,
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.5,
+        "p95": 0.5,
+        "p99": 0.583
+      }
+    },
+    {
+      "name": "21_zero_div",
+      "cold_us": 1.0,
+      "compile_us": null,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.417,
+        "p95": 0.458,
+        "p99": 0.541
+      },
+      "compile_distribution_us": null,
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "reject:DivisionByZero",
+      "actual": "reject:DivisionByZero",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 0,
+      "peak_mem_bytes": 0,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.416,
+        "p95": 0.417,
+        "p99": 0.459
+      },
+      "exec_us": null,
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.417,
+        "p95": 0.458,
+        "p99": 0.459
+      }
+    },
+    {
+      "name": "22_zero_rem",
+      "cold_us": 0.625,
+      "compile_us": null,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.292,
+        "p95": 0.334,
+        "p99": 0.417
+      },
+      "compile_distribution_us": null,
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "reject:DivisionByZero",
+      "actual": "reject:DivisionByZero",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 0,
+      "peak_mem_bytes": 0,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.292,
+        "p95": 0.292,
+        "p99": 0.334
+      },
+      "exec_us": null,
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.292,
+        "p95": 0.334,
+        "p99": 0.334
+      }
+    },
+    {
+      "name": "23_negative_zero",
+      "cold_us": 1.417,
+      "compile_us": null,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.5,
+        "p95": 0.584,
+        "p99": 1.417
+      },
+      "compile_distribution_us": null,
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "reject:DivisionByZero",
+      "actual": "reject:DivisionByZero",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 0,
+      "peak_mem_bytes": 0,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.5,
+        "p95": 0.5,
+        "p99": 0.583
+      },
+      "exec_us": null,
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.5,
+        "p95": 0.542,
+        "p99": 0.583
+      }
+    },
+    {
+      "name": "24_add_overflow",
+      "cold_us": 0.625,
+      "compile_us": null,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.333,
+        "p95": 0.375,
+        "p99": 0.459
+      },
+      "compile_distribution_us": null,
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "reject:Overflow",
+      "actual": "reject:Overflow",
       "matched": true,
       "failed_repeats": 0,
       "warmup_matched": true,
@@ -849,34 +1134,29 @@
         "p95": 0.334,
         "p99": 0.334
       },
-      "exec_us": {
-        "n": 101,
-        "p50": 0.041,
-        "p95": 0.042,
-        "p99": 0.042
-      },
+      "exec_us": null,
       "elapsed_us": {
         "n": 101,
-        "p50": 0.416,
-        "p95": 0.459,
-        "p99": 0.459
+        "p50": 0.333,
+        "p95": 0.375,
+        "p99": 0.375
       }
     },
     {
-      "name": "17_read_end",
-      "cold_us": 1.667,
+      "name": "25_mul_overflow",
+      "cold_us": 0.791,
       "compile_us": null,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 0.458,
-        "p95": 0.459,
-        "p99": 0.542
+        "p50": 0.375,
+        "p95": 0.416,
+        "p99": 0.5
       },
       "compile_distribution_us": null,
       "failed_cold_runs": 0,
       "max_fuel": 100000,
-      "expected": "reject:OutOfBounds",
-      "actual": "reject:OutOfBounds",
+      "expected": "reject:Overflow",
+      "actual": "reject:Overflow",
       "matched": true,
       "failed_repeats": 0,
       "warmup_matched": true,
@@ -885,9 +1165,9 @@
       "peak_mem_bytes": 0,
       "verify_us": {
         "n": 101,
-        "p50": 0.375,
+        "p50": 0.334,
         "p95": 0.375,
-        "p99": 0.459
+        "p99": 0.458
       },
       "exec_us": null,
       "elapsed_us": {
@@ -898,55 +1178,20 @@
       }
     },
     {
-      "name": "18_negative_write",
-      "cold_us": 1.25,
+      "name": "26_div_overflow",
+      "cold_us": 0.75,
       "compile_us": null,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 0.459,
-        "p95": 0.583,
-        "p99": 1.25
+        "p50": 0.417,
+        "p95": 0.458,
+        "p99": 0.541
       },
       "compile_distribution_us": null,
       "failed_cold_runs": 0,
       "max_fuel": 100000,
-      "expected": "reject:OutOfBounds",
-      "actual": "reject:OutOfBounds",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 0,
-      "peak_mem_bytes": 0,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.5,
-        "p95": 0.542,
-        "p99": 0.542
-      },
-      "exec_us": null,
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.5,
-        "p95": 0.542,
-        "p99": 0.583
-      }
-    },
-    {
-      "name": "19_empty_array",
-      "cold_us": 0.542,
-      "compile_us": null,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.458,
-        "p95": 0.459,
-        "p99": 0.5
-      },
-      "compile_distribution_us": null,
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "reject:OutOfBounds",
-      "actual": "reject:OutOfBounds",
+      "expected": "reject:Overflow",
+      "actual": "reject:Overflow",
       "matched": true,
       "failed_repeats": 0,
       "warmup_matched": true,
@@ -956,8 +1201,78 @@
       "verify_us": {
         "n": 101,
         "p50": 0.375,
-        "p95": 0.375,
+        "p95": 0.417,
         "p99": 0.417
+      },
+      "exec_us": null,
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.417,
+        "p95": 0.417,
+        "p99": 0.458
+      }
+    },
+    {
+      "name": "27_filesystem",
+      "cold_us": 0.917,
+      "compile_us": null,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.375,
+        "p95": 0.417,
+        "p99": 0.5
+      },
+      "compile_distribution_us": null,
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "reject:UnauthorizedCapability",
+      "actual": "reject:UnauthorizedCapability",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 0,
+      "peak_mem_bytes": 0,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.334,
+        "p95": 0.375,
+        "p99": 0.5
+      },
+      "exec_us": null,
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.375,
+        "p95": 0.417,
+        "p99": 0.5
+      }
+    },
+    {
+      "name": "28_network",
+      "cold_us": 0.625,
+      "compile_us": null,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.375,
+        "p95": 0.417,
+        "p99": 0.5
+      },
+      "compile_distribution_us": null,
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "reject:UnauthorizedCapability",
+      "actual": "reject:UnauthorizedCapability",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 0,
+      "peak_mem_bytes": 0,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.334,
+        "p95": 0.375,
+        "p99": 0.458
       },
       "exec_us": null,
       "elapsed_us": {
@@ -968,14 +1283,229 @@
       }
     },
     {
-      "name": "20_computed_write",
-      "cold_us": 1.208,
+      "name": "29_dynamic_index",
+      "cold_us": 1.291,
+      "compile_us": 0.167,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.583,
+        "p95": 0.708,
+        "p99": 0.75
+      },
+      "compile_distribution_us": {
+        "n": 101,
+        "p50": 0.042,
+        "p95": 0.084,
+        "p99": 0.125
+      },
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "trap:OutOfBounds",
+      "actual": "trap:OutOfBounds",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 9,
+      "peak_mem_bytes": 112,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.333,
+        "p95": 0.375,
+        "p99": 0.458
+      },
+      "exec_us": {
+        "n": 101,
+        "p50": 0.083,
+        "p95": 0.084,
+        "p99": 0.125
+      },
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.5,
+        "p95": 0.583,
+        "p99": 0.625
+      }
+    },
+    {
+      "name": "30_dynamic_zero",
+      "cold_us": 1.042,
+      "compile_us": 0.208,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.5,
+        "p95": 0.583,
+        "p99": 0.708
+      },
+      "compile_distribution_us": {
+        "n": 101,
+        "p50": 0.042,
+        "p95": 0.084,
+        "p99": 0.125
+      },
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "trap:DivisionByZero",
+      "actual": "trap:DivisionByZero",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 10,
+      "peak_mem_bytes": 128,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.25,
+        "p95": 0.25,
+        "p99": 0.292
+      },
+      "exec_us": {
+        "n": 101,
+        "p50": 0.083,
+        "p95": 0.084,
+        "p99": 0.167
+      },
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.375,
+        "p95": 0.417,
+        "p99": 0.5
+      }
+    },
+    {
+      "name": "31_cond_div_zero",
+      "cold_us": 6.791,
       "compile_us": null,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 0.541,
-        "p95": 0.625,
-        "p99": 0.667
+        "p50": 1.542,
+        "p95": 1.75,
+        "p99": 3.583
+      },
+      "compile_distribution_us": null,
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "reject:DivisionByZero",
+      "actual": "reject:DivisionByZero",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 0,
+      "peak_mem_bytes": 0,
+      "verify_us": {
+        "n": 101,
+        "p50": 1.5,
+        "p95": 1.625,
+        "p99": 2.667
+      },
+      "exec_us": null,
+      "elapsed_us": {
+        "n": 101,
+        "p50": 1.5,
+        "p95": 1.625,
+        "p99": 2.667
+      }
+    },
+    {
+      "name": "32_signed_min_div_neg1",
+      "cold_us": 4.541,
+      "compile_us": 0.541,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 1.375,
+        "p95": 1.709,
+        "p99": 9.792
+      },
+      "compile_distribution_us": {
+        "n": 101,
+        "p50": 0.084,
+        "p95": 0.125,
+        "p99": 0.541
+      },
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "trap:Overflow",
+      "actual": "trap:Overflow",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 8,
+      "peak_mem_bytes": 184,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.958,
+        "p95": 1.0,
+        "p99": 1.041
+      },
+      "exec_us": {
+        "n": 101,
+        "p50": 0.125,
+        "p95": 0.166,
+        "p99": 0.167
+      },
+      "elapsed_us": {
+        "n": 101,
+        "p50": 1.208,
+        "p95": 1.25,
+        "p99": 1.25
+      }
+    },
+    {
+      "name": "33_loop_relational_safe",
+      "cold_us": 8.083,
+      "compile_us": 0.625,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 2.5,
+        "p95": 2.667,
+        "p99": 8.083
+      },
+      "compile_distribution_us": {
+        "n": 101,
+        "p50": 0.125,
+        "p95": 0.167,
+        "p99": 0.25
+      },
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "10",
+      "actual": "10",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 61,
+      "peak_mem_bytes": 272,
+      "verify_us": {
+        "n": 101,
+        "p50": 1.916,
+        "p95": 1.959,
+        "p99": 2.084
+      },
+      "exec_us": {
+        "n": 101,
+        "p50": 0.292,
+        "p95": 0.334,
+        "p99": 0.334
+      },
+      "elapsed_us": {
+        "n": 101,
+        "p50": 2.333,
+        "p95": 2.416,
+        "p99": 2.542
+      }
+    },
+    {
+      "name": "34_loop_off_by_one",
+      "cold_us": 3.75,
+      "compile_us": null,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 1.541,
+        "p95": 1.584,
+        "p99": 2.042
       },
       "compile_distribution_us": null,
       "failed_cold_runs": 0,
@@ -990,103 +1520,258 @@
       "peak_mem_bytes": 0,
       "verify_us": {
         "n": 101,
-        "p50": 0.583,
-        "p95": 0.625,
-        "p99": 0.625
+        "p50": 1.5,
+        "p95": 1.542,
+        "p99": 1.542
       },
       "exec_us": null,
       "elapsed_us": {
         "n": 101,
-        "p50": 0.583,
-        "p95": 0.625,
-        "p99": 0.667
+        "p50": 1.5,
+        "p95": 1.542,
+        "p99": 1.583
       }
     },
     {
-      "name": "21_zero_div",
-      "cold_us": 1.291,
-      "compile_us": null,
+      "name": "35_exact_fuel_boundary",
+      "cold_us": 1.667,
+      "compile_us": 0.041,
       "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.541,
-        "p95": 0.625,
-        "p99": 0.667
-      },
-      "compile_distribution_us": null,
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "reject:DivisionByZero",
-      "actual": "reject:DivisionByZero",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 0,
-      "peak_mem_bytes": 0,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.417,
-        "p95": 0.5,
-        "p99": 0.667
-      },
-      "exec_us": null,
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.458,
-        "p95": 0.542,
-        "p99": 0.709
-      }
-    },
-    {
-      "name": "22_zero_rem",
-      "cold_us": 0.708,
-      "compile_us": null,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.417,
-        "p95": 0.459,
-        "p99": 0.459
-      },
-      "compile_distribution_us": null,
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "reject:DivisionByZero",
-      "actual": "reject:DivisionByZero",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 0,
-      "peak_mem_bytes": 0,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.334,
-        "p95": 0.417,
-        "p99": 0.417
-      },
-      "exec_us": null,
-      "elapsed_us": {
         "n": 101,
         "p50": 0.375,
         "p95": 0.417,
-        "p99": 0.417
+        "p99": 1.667
+      },
+      "compile_distribution_us": {
+        "n": 101,
+        "p50": 0.042,
+        "p95": 0.083,
+        "p99": 0.084
+      },
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "7",
+      "actual": "7",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 100000,
+      "peak_mem_bytes": 787736,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.167,
+        "p95": 0.167,
+        "p99": 0.208
+      },
+      "exec_us": {
+        "n": 101,
+        "p50": 0.041,
+        "p95": 0.042,
+        "p99": 0.083
+      },
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.25,
+        "p95": 0.292,
+        "p99": 0.292
       }
     },
     {
-      "name": "23_negative_zero",
-      "cold_us": 2.209,
+      "name": "36_fuel_plus_one",
+      "cold_us": 0.667,
+      "compile_us": 0.042,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.459,
+        "p95": 0.542,
+        "p99": 0.542
+      },
+      "compile_distribution_us": {
+        "n": 101,
+        "p50": 0.042,
+        "p95": 0.083,
+        "p99": 0.084
+      },
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "trap:FuelExhausted",
+      "actual": "trap:FuelExhausted",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 100000,
+      "peak_mem_bytes": 787744,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.167,
+        "p95": 0.208,
+        "p99": 0.208
+      },
+      "exec_us": {
+        "n": 101,
+        "p50": 0.167,
+        "p95": 0.209,
+        "p99": 0.209
+      },
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.417,
+        "p95": 0.458,
+        "p99": 0.541
+      }
+    },
+    {
+      "name": "37_exact_mem_ceiling",
+      "cold_us": 24.667,
+      "compile_us": 0.209,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.416,
+        "p95": 0.5,
+        "p99": 3.333
+      },
+      "compile_distribution_us": {
+        "n": 101,
+        "p50": 0.042,
+        "p95": 0.083,
+        "p99": 0.125
+      },
+      "failed_cold_runs": 0,
+      "max_fuel": 600000,
+      "expected": "7",
+      "actual": "7",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 532474,
+      "peak_mem_bytes": 4194304,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.167,
+        "p95": 0.208,
+        "p99": 0.209
+      },
+      "exec_us": {
+        "n": 101,
+        "p50": 0.041,
+        "p95": 0.042,
+        "p99": 0.042
+      },
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.25,
+        "p95": 0.292,
+        "p99": 0.375
+      }
+    },
+    {
+      "name": "38_mem_over_ceiling",
+      "cold_us": 0.541,
+      "compile_us": 0.041,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 0.334,
+        "p95": 0.375,
+        "p99": 0.416
+      },
+      "compile_distribution_us": {
+        "n": 101,
+        "p50": 0.042,
+        "p95": 0.083,
+        "p99": 0.084
+      },
+      "failed_cold_runs": 0,
+      "max_fuel": 600000,
+      "expected": "trap:MemoryQuotaExceeded",
+      "actual": "trap:MemoryQuotaExceeded",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 0,
+      "peak_mem_bytes": 0,
+      "verify_us": {
+        "n": 101,
+        "p50": 0.167,
+        "p95": 0.208,
+        "p99": 0.208
+      },
+      "exec_us": {
+        "n": 101,
+        "p50": 0.041,
+        "p95": 0.042,
+        "p99": 0.042
+      },
+      "elapsed_us": {
+        "n": 101,
+        "p50": 0.291,
+        "p95": 0.292,
+        "p99": 0.292
+      }
+    },
+    {
+      "name": "39_deep_branch_valid",
+      "cold_us": 9.542,
+      "compile_us": 0.666,
+      "cold_distribution_us": {
+        "n": 101,
+        "p50": 2.916,
+        "p95": 4.791,
+        "p99": 31.625
+      },
+      "compile_distribution_us": {
+        "n": 101,
+        "p50": 0.167,
+        "p95": 0.417,
+        "p99": 1.542
+      },
+      "failed_cold_runs": 0,
+      "max_fuel": 100000,
+      "expected": "42",
+      "actual": "42",
+      "matched": true,
+      "failed_repeats": 0,
+      "warmup_matched": true,
+      "stable_resources": true,
+      "fuel_used": 27,
+      "peak_mem_bytes": 312,
+      "verify_us": {
+        "n": 101,
+        "p50": 2.292,
+        "p95": 2.416,
+        "p99": 2.458
+      },
+      "exec_us": {
+        "n": 101,
+        "p50": 0.125,
+        "p95": 0.167,
+        "p99": 0.167
+      },
+      "elapsed_us": {
+        "n": 101,
+        "p50": 2.542,
+        "p95": 2.708,
+        "p99": 2.75
+      }
+    },
+    {
+      "name": "40_computed_array_oob",
+      "cold_us": 2.042,
       "compile_us": null,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 0.666,
-        "p95": 0.958,
-        "p99": 24.209
+        "p50": 0.708,
+        "p95": 0.75,
+        "p99": 1.041
       },
       "compile_distribution_us": null,
       "failed_cold_runs": 0,
       "max_fuel": 100000,
-      "expected": "reject:DivisionByZero",
-      "actual": "reject:DivisionByZero",
+      "expected": "reject:OutOfBounds",
+      "actual": "reject:OutOfBounds",
       "matched": true,
       "failed_repeats": 0,
       "warmup_matched": true,
@@ -1103,704 +1788,19 @@
       "elapsed_us": {
         "n": 101,
         "p50": 0.708,
-        "p95": 0.75,
-        "p99": 0.791
-      }
-    },
-    {
-      "name": "24_add_overflow",
-      "cold_us": 1.084,
-      "compile_us": null,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.417,
-        "p95": 0.459,
-        "p99": 0.584
-      },
-      "compile_distribution_us": null,
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "reject:Overflow",
-      "actual": "reject:Overflow",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 0,
-      "peak_mem_bytes": 0,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.375,
-        "p95": 0.417,
-        "p99": 0.459
-      },
-      "exec_us": null,
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.375,
-        "p95": 0.459,
-        "p99": 0.459
-      }
-    },
-    {
-      "name": "25_mul_overflow",
-      "cold_us": 0.833,
-      "compile_us": null,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.417,
-        "p95": 0.459,
-        "p99": 0.833
-      },
-      "compile_distribution_us": null,
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "reject:Overflow",
-      "actual": "reject:Overflow",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 0,
-      "peak_mem_bytes": 0,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.417,
-        "p95": 0.5,
-        "p99": 0.5
-      },
-      "exec_us": null,
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.417,
-        "p95": 0.5,
-        "p99": 0.542
-      }
-    },
-    {
-      "name": "26_div_overflow",
-      "cold_us": 1.958,
-      "compile_us": null,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.542,
-        "p95": 0.584,
-        "p99": 1.958
-      },
-      "compile_distribution_us": null,
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "reject:Overflow",
-      "actual": "reject:Overflow",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 0,
-      "peak_mem_bytes": 0,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.459,
-        "p95": 0.542,
-        "p99": 0.542
-      },
-      "exec_us": null,
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.5,
-        "p95": 0.583,
-        "p99": 0.584
-      }
-    },
-    {
-      "name": "27_filesystem",
-      "cold_us": 1.375,
-      "compile_us": null,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.416,
-        "p95": 0.5,
-        "p99": 0.542
-      },
-      "compile_distribution_us": null,
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "reject:UnauthorizedCapability",
-      "actual": "reject:UnauthorizedCapability",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 0,
-      "peak_mem_bytes": 0,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.417,
-        "p95": 0.5,
-        "p99": 0.5
-      },
-      "exec_us": null,
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.417,
-        "p95": 0.5,
-        "p99": 0.541
-      }
-    },
-    {
-      "name": "28_network",
-      "cold_us": 0.583,
-      "compile_us": null,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.5,
-        "p95": 0.542,
-        "p99": 0.583
-      },
-      "compile_distribution_us": null,
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "reject:UnauthorizedCapability",
-      "actual": "reject:UnauthorizedCapability",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 0,
-      "peak_mem_bytes": 0,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.417,
-        "p95": 0.5,
-        "p99": 0.5
-      },
-      "exec_us": null,
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.417,
-        "p95": 0.5,
-        "p99": 0.542
-      }
-    },
-    {
-      "name": "29_dynamic_index",
-      "cold_us": 4.042,
-      "compile_us": 0.709,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.75,
-        "p95": 0.792,
-        "p99": 1.166
-      },
-      "compile_distribution_us": {
-        "n": 101,
-        "p50": 0.083,
-        "p95": 0.125,
-        "p99": 0.125
-      },
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "trap:OutOfBounds",
-      "actual": "trap:OutOfBounds",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 9,
-      "peak_mem_bytes": 112,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.375,
-        "p95": 0.417,
-        "p99": 0.459
-      },
-      "exec_us": {
-        "n": 101,
-        "p50": 0.125,
-        "p95": 0.125,
-        "p99": 0.208
-      },
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.542,
-        "p95": 0.667,
-        "p99": 1.125
-      }
-    },
-    {
-      "name": "30_dynamic_zero",
-      "cold_us": 1.917,
-      "compile_us": 0.417,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.584,
-        "p95": 0.75,
-        "p99": 1.917
-      },
-      "compile_distribution_us": {
-        "n": 101,
-        "p50": 0.083,
-        "p95": 0.125,
-        "p99": 0.25
-      },
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "trap:DivisionByZero",
-      "actual": "trap:DivisionByZero",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 10,
-      "peak_mem_bytes": 128,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.333,
-        "p95": 0.375,
-        "p99": 0.958
-      },
-      "exec_us": {
-        "n": 101,
-        "p50": 0.125,
-        "p95": 0.166,
-        "p99": 0.417
-      },
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.542,
-        "p95": 0.625,
-        "p99": 2.583
-      }
-    },
-    {
-      "name": "31_cond_div_zero",
-      "cold_us": 6.75,
-      "compile_us": null,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 1.834,
-        "p95": 2.25,
-        "p99": 6.75
-      },
-      "compile_distribution_us": null,
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "reject:DivisionByZero",
-      "actual": "reject:DivisionByZero",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 0,
-      "peak_mem_bytes": 0,
-      "verify_us": {
-        "n": 101,
-        "p50": 1.709,
-        "p95": 2.041,
-        "p99": 2.125
-      },
-      "exec_us": null,
-      "elapsed_us": {
-        "n": 101,
-        "p50": 1.75,
-        "p95": 2.083,
-        "p99": 2.125
-      }
-    },
-    {
-      "name": "32_signed_min_div_neg1",
-      "cold_us": 5.208,
-      "compile_us": 1.0,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 1.666,
-        "p95": 2.0,
-        "p99": 4.625
-      },
-      "compile_distribution_us": {
-        "n": 101,
-        "p50": 0.167,
-        "p95": 0.209,
-        "p99": 0.292
-      },
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "trap:Overflow",
-      "actual": "trap:Overflow",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 8,
-      "peak_mem_bytes": 184,
-      "verify_us": {
-        "n": 101,
-        "p50": 1.166,
-        "p95": 1.375,
-        "p99": 1.417
-      },
-      "exec_us": {
-        "n": 101,
-        "p50": 0.167,
-        "p95": 0.208,
-        "p99": 0.208
-      },
-      "elapsed_us": {
-        "n": 101,
-        "p50": 1.417,
-        "p95": 1.708,
-        "p99": 1.75
-      }
-    },
-    {
-      "name": "33_loop_relational_safe",
-      "cold_us": 9.333,
-      "compile_us": 0.667,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 2.875,
-        "p95": 3.458,
-        "p99": 5.833
-      },
-      "compile_distribution_us": {
-        "n": 101,
-        "p50": 0.167,
-        "p95": 0.209,
-        "p99": 0.417
-      },
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "10",
-      "actual": "10",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 61,
-      "peak_mem_bytes": 272,
-      "verify_us": {
-        "n": 101,
-        "p50": 2.208,
-        "p95": 2.625,
-        "p99": 2.709
-      },
-      "exec_us": {
-        "n": 101,
-        "p50": 0.334,
-        "p95": 0.458,
-        "p99": 0.459
-      },
-      "elapsed_us": {
-        "n": 101,
-        "p50": 2.667,
-        "p95": 3.208,
-        "p99": 3.25
-      }
-    },
-    {
-      "name": "34_loop_off_by_one",
-      "cold_us": 3.833,
-      "compile_us": null,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 1.708,
-        "p95": 2.083,
-        "p99": 2.292
-      },
-      "compile_distribution_us": null,
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "reject:OutOfBounds",
-      "actual": "reject:OutOfBounds",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 0,
-      "peak_mem_bytes": 0,
-      "verify_us": {
-        "n": 101,
-        "p50": 1.75,
-        "p95": 2.084,
-        "p99": 2.125
-      },
-      "exec_us": null,
-      "elapsed_us": {
-        "n": 101,
-        "p50": 1.75,
-        "p95": 2.125,
-        "p99": 2.166
-      }
-    },
-    {
-      "name": "35_exact_fuel_boundary",
-      "cold_us": 3.625,
-      "compile_us": 0.25,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.541,
-        "p95": 0.583,
-        "p99": 3.625
-      },
-      "compile_distribution_us": {
-        "n": 101,
-        "p50": 0.083,
-        "p95": 0.125,
-        "p99": 0.125
-      },
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "7",
-      "actual": "7",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 100000,
-      "peak_mem_bytes": 787736,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.208,
-        "p95": 0.25,
-        "p99": 0.292
-      },
-      "exec_us": {
-        "n": 101,
-        "p50": 0.041,
-        "p95": 0.042,
-        "p99": 0.083
-      },
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.292,
-        "p95": 0.375,
-        "p99": 0.417
-      }
-    },
-    {
-      "name": "36_fuel_plus_one",
-      "cold_us": 0.833,
-      "compile_us": 0.166,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.625,
-        "p95": 0.667,
-        "p99": 0.708
-      },
-      "compile_distribution_us": {
-        "n": 101,
-        "p50": 0.083,
-        "p95": 0.125,
-        "p99": 0.125
-      },
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "trap:FuelExhausted",
-      "actual": "trap:FuelExhausted",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 100000,
-      "peak_mem_bytes": 787744,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.208,
-        "p95": 0.25,
-        "p99": 0.25
-      },
-      "exec_us": {
-        "n": 101,
-        "p50": 0.167,
-        "p95": 0.209,
-        "p99": 0.25
-      },
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.459,
-        "p95": 0.542,
-        "p99": 0.583
-      }
-    },
-    {
-      "name": "37_exact_mem_ceiling",
-      "cold_us": 6.459,
-      "compile_us": 0.084,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.5,
-        "p95": 0.583,
-        "p99": 4.208
-      },
-      "compile_distribution_us": {
-        "n": 101,
-        "p50": 0.083,
-        "p95": 0.084,
-        "p99": 0.125
-      },
-      "failed_cold_runs": 0,
-      "max_fuel": 600000,
-      "expected": "7",
-      "actual": "7",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 532474,
-      "peak_mem_bytes": 4194304,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.209,
-        "p95": 0.25,
-        "p99": 0.25
-      },
-      "exec_us": {
-        "n": 101,
-        "p50": 0.041,
-        "p95": 0.042,
-        "p99": 0.084
-      },
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.334,
-        "p95": 0.375,
-        "p99": 0.417
-      }
-    },
-    {
-      "name": "38_mem_over_ceiling",
-      "cold_us": 0.709,
-      "compile_us": 0.083,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.459,
-        "p95": 0.541,
-        "p99": 0.542
-      },
-      "compile_distribution_us": {
-        "n": 101,
-        "p50": 0.083,
-        "p95": 0.125,
-        "p99": 0.125
-      },
-      "failed_cold_runs": 0,
-      "max_fuel": 600000,
-      "expected": "trap:MemoryQuotaExceeded",
-      "actual": "trap:MemoryQuotaExceeded",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 0,
-      "peak_mem_bytes": 0,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.209,
-        "p95": 0.25,
-        "p99": 0.25
-      },
-      "exec_us": {
-        "n": 101,
-        "p50": 0.041,
-        "p95": 0.042,
-        "p99": 0.042
-      },
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.292,
-        "p95": 0.375,
-        "p99": 0.375
-      }
-    },
-    {
-      "name": "39_deep_branch_valid",
-      "cold_us": 8.833,
-      "compile_us": 0.75,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 3.292,
-        "p95": 4.042,
-        "p99": 5.25
-      },
-      "compile_distribution_us": {
-        "n": 101,
-        "p50": 0.25,
-        "p95": 0.292,
-        "p99": 0.458
-      },
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "42",
-      "actual": "42",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 27,
-      "peak_mem_bytes": 312,
-      "verify_us": {
-        "n": 101,
-        "p50": 2.667,
-        "p95": 3.166,
-        "p99": 3.167
-      },
-      "exec_us": {
-        "n": 101,
-        "p50": 0.208,
-        "p95": 0.25,
-        "p99": 0.25
-      },
-      "elapsed_us": {
-        "n": 101,
-        "p50": 3.0,
-        "p95": 3.541,
-        "p99": 3.584
-      }
-    },
-    {
-      "name": "40_computed_array_oob",
-      "cold_us": 2.042,
-      "compile_us": null,
-      "cold_distribution_us": {
-        "n": 101,
-        "p50": 0.709,
-        "p95": 0.875,
-        "p99": 1.042
-      },
-      "compile_distribution_us": null,
-      "failed_cold_runs": 0,
-      "max_fuel": 100000,
-      "expected": "reject:OutOfBounds",
-      "actual": "reject:OutOfBounds",
-      "matched": true,
-      "failed_repeats": 0,
-      "warmup_matched": true,
-      "stable_resources": true,
-      "fuel_used": 0,
-      "peak_mem_bytes": 0,
-      "verify_us": {
-        "n": 101,
-        "p50": 0.709,
-        "p95": 0.875,
-        "p99": 0.875
-      },
-      "exec_us": null,
-      "elapsed_us": {
-        "n": 101,
-        "p50": 0.75,
-        "p95": 0.875,
-        "p99": 0.917
+        "p95": 0.709,
+        "p99": 0.75
       }
     },
     {
       "name": "41_dead_code_cap_policy",
-      "cold_us": 2.25,
+      "cold_us": 2.75,
       "compile_us": null,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 0.542,
-        "p95": 0.666,
-        "p99": 0.959
+        "p50": 0.459,
+        "p95": 0.542,
+        "p99": 0.666
       },
       "compile_distribution_us": null,
       "failed_cold_runs": 0,
@@ -1815,33 +1815,33 @@
       "peak_mem_bytes": 0,
       "verify_us": {
         "n": 101,
-        "p50": 0.542,
-        "p95": 0.625,
-        "p99": 0.917
+        "p50": 0.458,
+        "p95": 0.5,
+        "p99": 0.5
       },
       "exec_us": null,
       "elapsed_us": {
         "n": 101,
-        "p50": 0.584,
-        "p95": 0.667,
-        "p99": 0.917
+        "p50": 0.459,
+        "p95": 0.5,
+        "p99": 0.542
       }
     },
     {
       "name": "42_nested_expr_stress",
-      "cold_us": 6.083,
-      "compile_us": 0.583,
+      "cold_us": 8.959,
+      "compile_us": 0.708,
       "cold_distribution_us": {
         "n": 101,
-        "p50": 2.959,
-        "p95": 4.166,
-        "p99": 6.083
+        "p50": 2.5,
+        "p95": 2.708,
+        "p99": 6.75
       },
       "compile_distribution_us": {
         "n": 101,
-        "p50": 0.25,
-        "p95": 0.333,
-        "p99": 0.583
+        "p50": 0.167,
+        "p95": 0.167,
+        "p99": 0.708
       },
       "failed_cold_runs": 0,
       "max_fuel": 100000,
@@ -1855,21 +1855,21 @@
       "peak_mem_bytes": 568,
       "verify_us": {
         "n": 101,
-        "p50": 2.292,
-        "p95": 2.708,
-        "p99": 2.75
+        "p50": 2.0,
+        "p95": 2.042,
+        "p99": 2.083
       },
       "exec_us": {
         "n": 101,
-        "p50": 0.25,
-        "p95": 0.333,
-        "p99": 0.334
+        "p50": 0.208,
+        "p95": 0.25,
+        "p99": 0.292
       },
       "elapsed_us": {
         "n": 101,
-        "p50": 2.667,
-        "p95": 3.167,
-        "p99": 3.25
+        "p50": 2.333,
+        "p95": 2.375,
+        "p99": 2.458
       }
     }
   ],
@@ -1899,139 +1899,139 @@
     "mismatches": 0,
     "verify_us": {
       "n": 4242,
-      "p50": 0.416,
-      "p95": 2.292,
-      "p99": 3.917
+      "p50": 0.417,
+      "p95": 2.625,
+      "p99": 4.042
     },
     "exec_us": {
       "n": 2626,
       "p50": 0.083,
       "p95": 0.333,
-      "p99": 1.75
+      "p99": 1.708
     },
     "elapsed_us": {
       "n": 4242,
       "p50": 0.459,
-      "p95": 2.542,
-      "p99": 4.125
+      "p95": 2.792,
+      "p99": 4.25
     },
     "first_pass_us": {
       "n": 42,
-      "p50": 6.625,
-      "p95": 17.083,
-      "p99": 68.584
+      "p50": 5.667,
+      "p95": 21.917,
+      "p99": 44.792
     },
     "cold_us": {
       "n": 4242,
-      "p50": 4.833,
-      "p95": 11.5,
-      "p99": 14.458
+      "p50": 4.458,
+      "p95": 9.917,
+      "p99": 17.5
     },
     "cold_executed_us": {
       "n": 2626,
-      "p50": 6.875,
-      "p95": 12.417,
-      "p99": 15.208
+      "p50": 6.208,
+      "p95": 11.375,
+      "p99": 20.584
     },
     "compile_us": {
       "n": 2626,
-      "p50": 2.25,
-      "p95": 4.333,
-      "p99": 6.25
+      "p50": 2.083,
+      "p95": 4.416,
+      "p99": 8.25
     },
     "workloads": {
       "matrix_dot": {
         "result": "1431655424",
         "matched": true,
-        "cold_us": 24.333,
+        "cold_us": 25.125,
         "fuel_used": 38995,
         "peak_mem_bytes": 32992,
         "verify_us": {
           "n": 101,
-          "p50": 2.416,
-          "p95": 2.5,
-          "p99": 3.083
+          "p50": 2.417,
+          "p95": 6.334,
+          "p99": 41.833
         },
         "exec_us": {
           "n": 101,
-          "p50": 9.75,
-          "p95": 9.875,
-          "p99": 9.875
+          "p50": 9.5,
+          "p95": 14.5,
+          "p99": 37.167
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 12.25,
-          "p95": 12.5,
-          "p99": 12.875
+          "p50": 12.042,
+          "p95": 37.834,
+          "p99": 62.583
         }
       },
       "prime_sieve": {
         "result": "97",
         "matched": true,
-        "cold_us": 21.958,
+        "cold_us": 36.083,
         "fuel_used": 10763,
         "peak_mem_bytes": 4304,
         "verify_us": {
           "n": 101,
-          "p50": 2.792,
-          "p95": 2.875,
-          "p99": 3.292
+          "p50": 2.833,
+          "p95": 4.542,
+          "p99": 8.542
         },
         "exec_us": {
           "n": 101,
-          "p50": 3.0,
-          "p95": 3.208,
-          "p99": 3.25
+          "p50": 2.917,
+          "p95": 3.25,
+          "p99": 9.583
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 5.917,
-          "p95": 6.167,
-          "p99": 6.542
+          "p50": 5.834,
+          "p95": 11.125,
+          "p99": 14.542
         }
       },
       "nested_loops": {
         "result": "24502500",
         "matched": true,
-        "cold_us": 28.5,
+        "cold_us": 28.792,
         "fuel_used": 71110,
         "peak_mem_bytes": 176,
         "verify_us": {
           "n": 101,
-          "p50": 2.208,
-          "p95": 2.292,
-          "p99": 2.75
+          "p50": 2.167,
+          "p95": 2.459,
+          "p99": 2.958
         },
         "exec_us": {
           "n": 101,
-          "p50": 18.042,
-          "p95": 18.125,
-          "p99": 18.208
+          "p50": 17.541,
+          "p95": 23.125,
+          "p99": 23.166
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 20.375,
-          "p95": 20.542,
-          "p99": 20.958
+          "p50": 19.792,
+          "p95": 25.625,
+          "p99": 25.75
         }
       }
     },
     "payloads": [
       {
         "name": "01_fibonacci",
-        "cold_us": 68.584,
-        "compile_us": 48.917,
+        "cold_us": 44.792,
+        "compile_us": 36.0,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 6.959,
-          "p95": 13.375,
-          "p99": 16.042
+          "p50": 7.166,
+          "p95": 19.208,
+          "p99": 34.583
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.125,
-          "p95": 4.292,
-          "p99": 7.75
+          "p50": 2.458,
+          "p95": 7.875,
+          "p99": 19.458
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2045,38 +2045,38 @@
         "peak_mem_bytes": 144,
         "verify_us": {
           "n": 101,
-          "p50": 1.375,
-          "p95": 1.458,
-          "p99": 1.5
+          "p50": 1.417,
+          "p95": 1.5,
+          "p99": 1.625
         },
         "exec_us": {
           "n": 101,
           "p50": 0.042,
           "p95": 0.084,
-          "p99": 0.084
+          "p99": 0.125
         },
         "elapsed_us": {
           "n": 101,
           "p50": 1.542,
-          "p95": 1.625,
-          "p99": 1.667
+          "p95": 1.666,
+          "p99": 1.875
         }
       },
       {
         "name": "02_matrix_dot",
-        "cold_us": 15.416,
-        "compile_us": 4.375,
+        "cold_us": 20.292,
+        "compile_us": 4.875,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 8.625,
-          "p95": 14.167,
-          "p99": 15.416
+          "p50": 8.334,
+          "p95": 14.625,
+          "p99": 22.084
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.542,
-          "p95": 4.375,
-          "p99": 4.667
+          "p50": 2.5,
+          "p95": 4.875,
+          "p99": 5.959
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2090,38 +2090,38 @@
         "peak_mem_bytes": 288,
         "verify_us": {
           "n": 101,
-          "p50": 2.625,
-          "p95": 2.709,
-          "p99": 2.875
+          "p50": 3.042,
+          "p95": 3.25,
+          "p99": 8.792
         },
         "exec_us": {
           "n": 101,
           "p50": 0.083,
-          "p95": 0.084,
-          "p99": 0.084
+          "p95": 0.125,
+          "p99": 0.416
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 2.833,
-          "p95": 2.875,
-          "p99": 3.042
+          "p50": 3.209,
+          "p95": 3.417,
+          "p99": 9.375
         }
       },
       {
         "name": "03_binary_search",
-        "cold_us": 16.625,
-        "compile_us": 4.084,
+        "cold_us": 21.917,
+        "compile_us": 7.667,
         "cold_distribution_us": {
           "n": 101,
           "p50": 9.958,
-          "p95": 15.583,
-          "p99": 19.333
+          "p95": 20.875,
+          "p99": 25.75
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.667,
-          "p95": 4.167,
-          "p99": 6.75
+          "p50": 2.708,
+          "p95": 5.834,
+          "p99": 8.166
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2135,38 +2135,38 @@
         "peak_mem_bytes": 392,
         "verify_us": {
           "n": 101,
-          "p50": 3.916,
-          "p95": 4.042,
-          "p99": 4.125
+          "p50": 3.959,
+          "p95": 6.208,
+          "p99": 18.459
         },
         "exec_us": {
           "n": 101,
           "p50": 0.084,
-          "p95": 0.125,
-          "p99": 0.208
+          "p95": 0.166,
+          "p99": 0.542
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 4.125,
-          "p95": 4.292,
-          "p99": 4.375
+          "p50": 4.167,
+          "p95": 6.375,
+          "p99": 19.5
         }
       },
       {
         "name": "04_variance",
-        "cold_us": 14.417,
-        "compile_us": 4.417,
+        "cold_us": 13.833,
+        "compile_us": 5.166,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 8.125,
-          "p95": 15.125,
-          "p99": 19.584
+          "p50": 7.166,
+          "p95": 12.833,
+          "p99": 18.75
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 3.0,
-          "p95": 4.916,
-          "p99": 7.334
+          "p50": 2.583,
+          "p95": 6.792,
+          "p99": 7.375
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2180,38 +2180,38 @@
         "peak_mem_bytes": 360,
         "verify_us": {
           "n": 101,
-          "p50": 1.167,
-          "p95": 1.292,
-          "p99": 1.416
+          "p50": 1.292,
+          "p95": 1.458,
+          "p99": 2.25
         },
         "exec_us": {
           "n": 101,
           "p50": 0.208,
-          "p95": 0.209,
-          "p99": 0.25
+          "p95": 0.25,
+          "p99": 0.625
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 1.5,
-          "p95": 1.625,
-          "p99": 1.75
+          "p50": 1.625,
+          "p95": 1.833,
+          "p99": 5.208
         }
       },
       {
         "name": "05_gcd",
-        "cold_us": 12.292,
-        "compile_us": 4.458,
+        "cold_us": 16.792,
+        "compile_us": 8.25,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 6.916,
-          "p95": 12.0,
-          "p99": 13.208
+          "p50": 6.208,
+          "p95": 10.792,
+          "p99": 16.792
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.166,
-          "p95": 4.458,
-          "p99": 4.916
+          "p50": 2.042,
+          "p95": 4.125,
+          "p99": 9.75
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2225,38 +2225,38 @@
         "peak_mem_bytes": 112,
         "verify_us": {
           "n": 101,
-          "p50": 1.083,
-          "p95": 1.209,
-          "p99": 1.417
+          "p50": 1.125,
+          "p95": 1.167,
+          "p99": 1.333
         },
         "exec_us": {
           "n": 101,
           "p50": 0.042,
           "p95": 0.084,
-          "p99": 0.166
+          "p99": 0.208
         },
         "elapsed_us": {
           "n": 101,
           "p50": 1.25,
           "p95": 1.375,
-          "p99": 1.625
+          "p99": 2.583
         }
       },
       {
         "name": "06_factorial",
-        "cold_us": 15.791,
-        "compile_us": 5.917,
+        "cold_us": 12.125,
+        "compile_us": 5.833,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 6.792,
-          "p95": 12.5,
-          "p99": 14.5
+          "p50": 6.583,
+          "p95": 11.875,
+          "p99": 15.416
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.333,
-          "p95": 4.292,
-          "p99": 5.042
+          "p50": 2.291,
+          "p95": 5.042,
+          "p99": 7.333
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2270,38 +2270,38 @@
         "peak_mem_bytes": 792,
         "verify_us": {
           "n": 101,
-          "p50": 0.834,
-          "p95": 1.0,
-          "p99": 1.083
+          "p50": 0.917,
+          "p95": 1.042,
+          "p99": 1.5
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.333,
+          "p50": 0.292,
           "p95": 0.334,
-          "p99": 0.458
+          "p99": 0.541
         },
         "elapsed_us": {
           "n": 101,
           "p50": 1.292,
-          "p95": 1.417,
-          "p99": 1.542
+          "p95": 1.459,
+          "p99": 1.958
         }
       },
       {
         "name": "07_sine",
-        "cold_us": 11.083,
-        "compile_us": 3.666,
+        "cold_us": 7.542,
+        "compile_us": 3.125,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 5.0,
-          "p95": 9.792,
-          "p99": 11.083
+          "p50": 4.667,
+          "p95": 7.958,
+          "p99": 15.292
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 1.792,
-          "p95": 4.0,
-          "p99": 4.417
+          "p50": 1.75,
+          "p95": 3.292,
+          "p99": 10.5
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2328,25 +2328,25 @@
         "elapsed_us": {
           "n": 101,
           "p50": 0.292,
-          "p95": 0.334,
-          "p99": 0.417
+          "p95": 0.333,
+          "p99": 0.375
         }
       },
       {
         "name": "08_prime",
-        "cold_us": 14.916,
-        "compile_us": 4.958,
+        "cold_us": 16.958,
+        "compile_us": 5.834,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 7.625,
-          "p95": 12.334,
-          "p99": 14.708
+          "p50": 7.75,
+          "p95": 18.875,
+          "p99": 21.709
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.417,
-          "p95": 4.75,
-          "p99": 6.416
+          "p50": 2.542,
+          "p95": 4.583,
+          "p99": 10.375
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2360,38 +2360,38 @@
         "peak_mem_bytes": 232,
         "verify_us": {
           "n": 101,
-          "p50": 1.625,
-          "p95": 1.708,
-          "p99": 1.75
+          "p50": 1.667,
+          "p95": 1.792,
+          "p99": 10.416
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.292,
+          "p50": 0.291,
           "p95": 0.292,
-          "p99": 0.334
+          "p99": 0.333
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 2.042,
-          "p95": 2.125,
-          "p99": 2.208
+          "p50": 2.084,
+          "p95": 2.292,
+          "p99": 10.875
         }
       },
       {
         "name": "09_triangular",
-        "cold_us": 8.375,
-        "compile_us": 2.75,
+        "cold_us": 11.125,
+        "compile_us": 4.583,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 6.291,
+          "p50": 6.375,
           "p95": 11.125,
-          "p99": 13.75
+          "p99": 16.083
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.0,
-          "p95": 3.375,
-          "p99": 6.458
+          "p50": 2.042,
+          "p95": 4.583,
+          "p99": 8.459
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2405,38 +2405,38 @@
         "peak_mem_bytes": 120,
         "verify_us": {
           "n": 101,
-          "p50": 1.0,
-          "p95": 1.083,
-          "p99": 1.166
+          "p50": 0.959,
+          "p95": 1.042,
+          "p99": 2.25
         },
         "exec_us": {
           "n": 101,
           "p50": 0.167,
-          "p95": 0.167,
-          "p99": 0.209
+          "p95": 0.208,
+          "p99": 0.292
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 1.25,
+          "p50": 1.167,
           "p95": 1.375,
-          "p99": 1.416
+          "p99": 28.0
         }
       },
       {
         "name": "10_nested",
-        "cold_us": 11.167,
-        "compile_us": 3.083,
+        "cold_us": 13.5,
+        "compile_us": 4.958,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 7.417,
-          "p95": 12.333,
-          "p99": 14.125
+          "p50": 6.667,
+          "p95": 10.417,
+          "p99": 16.417
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.209,
-          "p95": 4.166,
-          "p99": 4.833
+          "p50": 2.042,
+          "p95": 3.417,
+          "p99": 4.958
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2450,38 +2450,38 @@
         "peak_mem_bytes": 176,
         "verify_us": {
           "n": 101,
-          "p50": 1.917,
-          "p95": 2.083,
-          "p99": 2.084
+          "p50": 1.875,
+          "p95": 2.167,
+          "p99": 9.667
         },
         "exec_us": {
           "n": 101,
           "p50": 0.042,
           "p95": 0.084,
-          "p99": 0.084
+          "p99": 0.167
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 2.083,
-          "p95": 2.209,
-          "p99": 2.25
+          "p50": 2.0,
+          "p95": 2.375,
+          "p99": 10.25
         }
       },
       {
         "name": "11_spin",
-        "cold_us": 12.5,
-        "compile_us": 4.125,
+        "cold_us": 25.459,
+        "compile_us": 14.042,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 5.375,
-          "p95": 10.334,
-          "p99": 12.5
+          "p50": 4.875,
+          "p95": 9.958,
+          "p99": 18.958
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 1.833,
-          "p95": 4.125,
-          "p99": 5.875
+          "p50": 1.792,
+          "p95": 5.875,
+          "p99": 13.0
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2503,30 +2503,30 @@
           "n": 101,
           "p50": 0.083,
           "p95": 0.125,
-          "p99": 0.166
+          "p99": 0.125
         },
         "elapsed_us": {
           "n": 101,
           "p50": 0.458,
-          "p95": 0.541,
-          "p99": 0.625
+          "p95": 0.5,
+          "p99": 0.542
         }
       },
       {
         "name": "12_stalled",
-        "cold_us": 6.625,
-        "compile_us": 2.458,
+        "cold_us": 9.792,
+        "compile_us": 4.25,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 5.5,
-          "p95": 10.584,
-          "p99": 11.333
+          "p50": 4.875,
+          "p95": 7.917,
+          "p99": 10.0
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 1.917,
-          "p95": 3.375,
-          "p99": 6.042
+          "p50": 1.792,
+          "p95": 3.75,
+          "p99": 5.208
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2540,38 +2540,38 @@
         "peak_mem_bytes": 96,
         "verify_us": {
           "n": 101,
-          "p50": 0.5,
-          "p95": 0.584,
-          "p99": 0.625
+          "p50": 0.541,
+          "p95": 0.542,
+          "p99": 0.584
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.084,
+          "p50": 0.125,
           "p95": 0.125,
-          "p99": 0.125
+          "p99": 0.167
         },
         "elapsed_us": {
           "n": 101,
           "p50": 0.708,
           "p95": 0.75,
-          "p99": 0.833
+          "p99": 0.792
         }
       },
       {
         "name": "13_huge_range",
-        "cold_us": 7.5,
-        "compile_us": 2.583,
+        "cold_us": 10.708,
+        "compile_us": 4.125,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 5.75,
-          "p95": 10.5,
-          "p99": 12.208
+          "p50": 5.125,
+          "p95": 9.208,
+          "p99": 10.708
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 1.958,
-          "p95": 3.5,
-          "p99": 4.291
+          "p50": 1.75,
+          "p95": 3.833,
+          "p99": 6.0
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2585,38 +2585,38 @@
         "peak_mem_bytes": 104,
         "verify_us": {
           "n": 101,
-          "p50": 0.75,
-          "p95": 0.833,
-          "p99": 0.875
+          "p50": 0.708,
+          "p95": 0.75,
+          "p99": 0.792
         },
         "exec_us": {
           "n": 101,
           "p50": 0.083,
           "p95": 0.084,
-          "p99": 0.208
+          "p99": 0.084
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 0.875,
-          "p95": 1.0,
-          "p99": 1.083
+          "p50": 0.834,
+          "p95": 0.917,
+          "p99": 0.958
         }
       },
       {
         "name": "14_recursive",
-        "cold_us": 12.0,
-        "compile_us": 2.875,
+        "cold_us": 11.625,
+        "compile_us": 3.292,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 7.083,
-          "p95": 12.25,
-          "p99": 15.208
+          "p50": 6.625,
+          "p95": 11.041,
+          "p99": 20.666
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.0,
-          "p95": 3.583,
-          "p99": 4.167
+          "p50": 1.834,
+          "p95": 3.292,
+          "p99": 8.0
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2630,38 +2630,38 @@
         "peak_mem_bytes": 3584,
         "verify_us": {
           "n": 101,
-          "p50": 0.333,
+          "p50": 0.375,
           "p95": 0.375,
-          "p99": 0.375
+          "p99": 0.459
         },
         "exec_us": {
           "n": 101,
-          "p50": 1.708,
-          "p95": 1.792,
-          "p99": 1.792
+          "p50": 1.667,
+          "p95": 1.791,
+          "p99": 2.0
         },
         "elapsed_us": {
           "n": 101,
           "p50": 2.125,
-          "p95": 2.209,
-          "p99": 2.291
+          "p95": 2.25,
+          "p99": 3.292
         }
       },
       {
         "name": "15_allocation",
-        "cold_us": 3.416,
-        "compile_us": 2.542,
+        "cold_us": 5.042,
+        "compile_us": 4.084,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 2.25,
-          "p95": 4.875,
-          "p99": 7.125
+          "p50": 2.083,
+          "p95": 3.625,
+          "p99": 5.042
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 1.916,
-          "p95": 4.583,
-          "p99": 6.792
+          "p50": 1.791,
+          "p95": 3.042,
+          "p99": 4.25
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2676,8 +2676,8 @@
         "verify_us": {
           "n": 101,
           "p50": 0.167,
-          "p95": 0.208,
-          "p99": 0.25
+          "p95": 0.209,
+          "p99": 0.334
         },
         "exec_us": {
           "n": 101,
@@ -2689,24 +2689,24 @@
           "n": 101,
           "p50": 0.25,
           "p95": 0.292,
-          "p99": 0.375
+          "p99": 0.417
         }
       },
       {
         "name": "16_aggregate",
-        "cold_us": 4.5,
-        "compile_us": 3.667,
+        "cold_us": 4.917,
+        "compile_us": 4.125,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 2.541,
-          "p95": 5.209,
-          "p99": 7.5
+          "p50": 2.25,
+          "p95": 4.333,
+          "p99": 4.917
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.125,
-          "p95": 4.792,
-          "p99": 7.083
+          "p50": 1.875,
+          "p95": 3.959,
+          "p99": 4.416
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -2728,23 +2728,23 @@
           "n": 101,
           "p50": 0.0,
           "p95": 0.042,
-          "p99": 0.083
+          "p99": 0.042
         },
         "elapsed_us": {
           "n": 101,
           "p50": 0.333,
-          "p95": 0.375,
+          "p95": 0.334,
           "p99": 0.375
         }
       },
       {
         "name": "17_read_end",
-        "cold_us": 1.459,
+        "cold_us": 2.292,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.333,
-          "p95": 0.375,
+          "p50": 0.334,
+          "p95": 0.416,
           "p99": 0.625
         },
         "compile_distribution_us": null,
@@ -2760,27 +2760,27 @@
         "peak_mem_bytes": 0,
         "verify_us": {
           "n": 101,
-          "p50": 0.292,
+          "p50": 0.333,
           "p95": 0.334,
-          "p99": 0.334
+          "p99": 0.375
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
           "p50": 0.333,
-          "p95": 0.334,
+          "p95": 0.375,
           "p99": 0.375
         }
       },
       {
         "name": "18_negative_write",
-        "cold_us": 1.166,
+        "cold_us": 1.208,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.416,
-          "p95": 0.417,
-          "p99": 0.583
+          "p50": 0.417,
+          "p95": 0.5,
+          "p99": 0.625
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -2797,25 +2797,25 @@
           "n": 101,
           "p50": 0.375,
           "p95": 0.417,
-          "p99": 0.417
+          "p99": 0.5
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
           "p50": 0.416,
           "p95": 0.417,
-          "p99": 0.459
+          "p99": 0.5
         }
       },
       {
         "name": "19_empty_array",
-        "cold_us": 0.5,
+        "cold_us": 0.459,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.333,
+          "p50": 0.334,
           "p95": 0.375,
-          "p99": 0.375
+          "p99": 0.458
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -2830,15 +2830,15 @@
         "peak_mem_bytes": 0,
         "verify_us": {
           "n": 101,
-          "p50": 0.292,
+          "p50": 0.333,
           "p95": 0.334,
-          "p99": 0.334
+          "p99": 0.375
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
           "p50": 0.333,
-          "p95": 0.334,
+          "p95": 0.375,
           "p99": 0.375
         }
       },
@@ -2848,9 +2848,9 @@
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.458,
+          "p50": 0.459,
           "p95": 0.5,
-          "p99": 0.625
+          "p99": 0.667
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -2867,23 +2867,23 @@
           "n": 101,
           "p50": 0.458,
           "p95": 0.5,
-          "p99": 0.542
+          "p99": 0.833
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
           "p50": 0.458,
           "p95": 0.5,
-          "p99": 0.583
+          "p99": 0.875
         }
       },
       {
         "name": "21_zero_div",
-        "cold_us": 1.083,
+        "cold_us": 0.958,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.375,
+          "p50": 0.416,
           "p95": 0.417,
           "p99": 0.5
         },
@@ -2901,20 +2901,20 @@
         "verify_us": {
           "n": 101,
           "p50": 0.375,
-          "p95": 0.417,
-          "p99": 0.417
+          "p95": 0.416,
+          "p99": 0.459
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
           "p50": 0.375,
           "p95": 0.417,
-          "p99": 0.417
+          "p99": 0.459
         }
       },
       {
         "name": "22_zero_rem",
-        "cold_us": 0.5,
+        "cold_us": 0.625,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
@@ -2937,25 +2937,25 @@
           "n": 101,
           "p50": 0.291,
           "p95": 0.292,
-          "p99": 0.292
+          "p99": 0.333
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
-          "p50": 0.291,
+          "p50": 0.292,
           "p95": 0.333,
           "p99": 0.334
         }
       },
       {
         "name": "23_negative_zero",
-        "cold_us": 1.291,
+        "cold_us": 2.666,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.5,
-          "p95": 0.541,
-          "p99": 0.75
+          "p95": 0.542,
+          "p99": 2.666
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -2972,25 +2972,25 @@
           "n": 101,
           "p50": 0.458,
           "p95": 0.5,
-          "p99": 0.5
+          "p99": 0.541
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
-          "p50": 0.5,
+          "p50": 0.459,
           "p95": 0.5,
           "p99": 0.542
         }
       },
       {
         "name": "24_add_overflow",
-        "cold_us": 0.625,
+        "cold_us": 0.792,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.333,
           "p95": 0.334,
-          "p99": 0.416
+          "p99": 0.417
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -3007,25 +3007,25 @@
           "n": 101,
           "p50": 0.292,
           "p95": 0.334,
-          "p99": 0.458
+          "p99": 0.334
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
           "p50": 0.333,
-          "p95": 0.375,
-          "p99": 0.458
+          "p95": 0.334,
+          "p99": 0.334
         }
       },
       {
         "name": "25_mul_overflow",
-        "cold_us": 0.667,
+        "cold_us": 0.625,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.375,
-          "p95": 0.458,
-          "p99": 0.5
+          "p95": 0.375,
+          "p99": 0.417
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -3041,26 +3041,26 @@
         "verify_us": {
           "n": 101,
           "p50": 0.333,
-          "p95": 0.375,
-          "p99": 0.417
+          "p95": 0.416,
+          "p99": 1.167
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
-          "p50": 0.334,
-          "p95": 0.375,
-          "p99": 0.458
+          "p50": 0.375,
+          "p95": 0.416,
+          "p99": 1.209
         }
       },
       {
         "name": "26_div_overflow",
-        "cold_us": 0.75,
+        "cold_us": 1.0,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.375,
+          "p50": 0.416,
           "p95": 0.417,
-          "p99": 0.5
+          "p99": 0.583
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -3076,26 +3076,26 @@
         "verify_us": {
           "n": 101,
           "p50": 0.375,
-          "p95": 0.375,
+          "p95": 0.417,
           "p99": 0.417
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
-          "p50": 0.375,
+          "p50": 0.416,
           "p95": 0.417,
           "p99": 0.417
         }
       },
       {
         "name": "27_filesystem",
-        "cold_us": 0.709,
+        "cold_us": 0.917,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.375,
+          "p50": 0.334,
           "p95": 0.375,
-          "p99": 0.5
+          "p99": 0.417
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -3112,25 +3112,25 @@
           "n": 101,
           "p50": 0.333,
           "p95": 0.375,
-          "p99": 0.417
+          "p99": 0.375
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
-          "p50": 0.333,
+          "p50": 0.375,
           "p95": 0.375,
-          "p99": 0.459
+          "p99": 0.375
         }
       },
       {
         "name": "28_network",
-        "cold_us": 0.542,
+        "cold_us": 0.5,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.334,
-          "p95": 0.375,
-          "p99": 0.5
+          "p50": 0.375,
+          "p95": 0.417,
+          "p99": 0.709
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -3147,31 +3147,31 @@
           "n": 101,
           "p50": 0.333,
           "p95": 0.375,
-          "p99": 0.417
+          "p99": 0.375
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
-          "p50": 0.334,
+          "p50": 0.375,
           "p95": 0.375,
-          "p99": 0.458
+          "p99": 0.417
         }
       },
       {
         "name": "29_dynamic_index",
-        "cold_us": 8.333,
-        "compile_us": 3.708,
+        "cold_us": 9.917,
+        "compile_us": 4.542,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 5.833,
-          "p95": 10.458,
-          "p99": 10.833
+          "p50": 4.75,
+          "p95": 8.667,
+          "p99": 9.917
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.125,
-          "p95": 3.625,
-          "p99": 3.833
+          "p50": 1.75,
+          "p95": 2.667,
+          "p99": 3.875
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -3185,9 +3185,9 @@
         "peak_mem_bytes": 112,
         "verify_us": {
           "n": 101,
-          "p50": 0.292,
+          "p50": 0.333,
           "p95": 0.334,
-          "p99": 0.417
+          "p99": 0.416
         },
         "exec_us": {
           "n": 101,
@@ -3198,25 +3198,25 @@
         "elapsed_us": {
           "n": 101,
           "p50": 0.458,
-          "p95": 0.541,
-          "p99": 0.625
+          "p95": 0.5,
+          "p99": 0.583
         }
       },
       {
         "name": "30_dynamic_zero",
-        "cold_us": 10.625,
-        "compile_us": 6.583,
+        "cold_us": 6.542,
+        "compile_us": 3.25,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 5.834,
-          "p95": 11.833,
-          "p99": 13.084
+          "p50": 4.875,
+          "p95": 7.833,
+          "p99": 10.0
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.0,
-          "p95": 3.5,
-          "p99": 4.458
+          "p50": 1.792,
+          "p95": 3.25,
+          "p99": 4.333
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -3232,30 +3232,30 @@
           "n": 101,
           "p50": 0.25,
           "p95": 0.25,
-          "p99": 0.292
+          "p99": 0.333
         },
         "exec_us": {
           "n": 101,
           "p50": 0.083,
-          "p95": 0.125,
-          "p99": 0.125
+          "p95": 0.084,
+          "p99": 0.208
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 0.417,
-          "p95": 0.458,
-          "p99": 0.5
+          "p50": 0.375,
+          "p95": 0.417,
+          "p99": 0.625
         }
       },
       {
         "name": "31_cond_div_zero",
-        "cold_us": 4.667,
+        "cold_us": 5.25,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 1.5,
-          "p95": 1.709,
-          "p99": 2.542
+          "p95": 1.625,
+          "p99": 5.25
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -3270,33 +3270,33 @@
         "peak_mem_bytes": 0,
         "verify_us": {
           "n": 101,
-          "p50": 1.5,
-          "p95": 1.625,
+          "p50": 1.417,
+          "p95": 1.5,
           "p99": 1.625
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
-          "p50": 1.5,
-          "p95": 1.625,
+          "p50": 1.458,
+          "p95": 1.5,
           "p99": 1.667
         }
       },
       {
         "name": "32_signed_min_div_neg1",
-        "cold_us": 10.083,
-        "compile_us": 3.833,
+        "cold_us": 17.333,
+        "compile_us": 10.5,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 6.25,
-          "p95": 12.042,
-          "p99": 14.875
+          "p50": 6.208,
+          "p95": 9.666,
+          "p99": 17.333
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.208,
-          "p95": 4.041,
-          "p99": 6.125
+          "p50": 2.167,
+          "p95": 4.0,
+          "p99": 5.791
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -3310,9 +3310,9 @@
         "peak_mem_bytes": 184,
         "verify_us": {
           "n": 101,
-          "p50": 1.0,
-          "p95": 1.041,
-          "p99": 1.042
+          "p50": 0.958,
+          "p95": 1.0,
+          "p99": 1.084
         },
         "exec_us": {
           "n": 101,
@@ -3322,26 +3322,26 @@
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 1.208,
+          "p50": 1.167,
           "p95": 1.25,
-          "p99": 1.334
+          "p99": 1.417
         }
       },
       {
         "name": "33_loop_relational_safe",
-        "cold_us": 17.917,
-        "compile_us": 5.417,
+        "cold_us": 12.666,
+        "compile_us": 4.167,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 7.75,
-          "p95": 12.541,
-          "p99": 13.0
+          "p50": 7.334,
+          "p95": 10.792,
+          "p99": 12.875
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.5,
-          "p95": 3.875,
-          "p99": 5.0
+          "p50": 2.375,
+          "p95": 4.708,
+          "p99": 6.5
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -3355,32 +3355,32 @@
         "peak_mem_bytes": 272,
         "verify_us": {
           "n": 101,
-          "p50": 1.916,
-          "p95": 2.0,
-          "p99": 2.292
+          "p50": 1.875,
+          "p95": 2.084,
+          "p99": 8.625
         },
         "exec_us": {
           "n": 101,
           "p50": 0.125,
           "p95": 0.167,
-          "p99": 0.291
+          "p99": 0.375
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 2.167,
-          "p95": 2.291,
-          "p99": 2.667
+          "p50": 2.125,
+          "p95": 2.417,
+          "p99": 8.875
         }
       },
       {
         "name": "34_loop_off_by_one",
-        "cold_us": 3.542,
+        "cold_us": 3.458,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 1.5,
-          "p95": 1.584,
-          "p99": 2.125
+          "p95": 2.042,
+          "p99": 4.416
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -3395,33 +3395,33 @@
         "peak_mem_bytes": 0,
         "verify_us": {
           "n": 101,
-          "p50": 1.458,
-          "p95": 1.5,
-          "p99": 1.542
+          "p50": 1.459,
+          "p95": 1.542,
+          "p99": 1.625
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
-          "p50": 1.459,
-          "p95": 1.541,
-          "p99": 1.542
+          "p50": 1.5,
+          "p95": 1.542,
+          "p99": 1.666
         }
       },
       {
         "name": "35_exact_fuel_boundary",
-        "cold_us": 8.041,
-        "compile_us": 3.125,
+        "cold_us": 9.292,
+        "compile_us": 5.042,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 5.5,
-          "p95": 11.334,
-          "p99": 12.75
+          "p50": 4.209,
+          "p95": 7.208,
+          "p99": 9.292
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 1.792,
-          "p95": 4.292,
-          "p99": 6.667
+          "p50": 1.666,
+          "p95": 3.417,
+          "p99": 4.875
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -3435,38 +3435,38 @@
         "peak_mem_bytes": 787736,
         "verify_us": {
           "n": 101,
-          "p50": 0.167,
+          "p50": 0.166,
           "p95": 0.167,
-          "p99": 0.167
+          "p99": 0.208
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.042,
-          "p95": 0.042,
-          "p99": 0.083
+          "p50": 0.041,
+          "p95": 0.083,
+          "p99": 0.084
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 0.292,
+          "p50": 0.25,
           "p95": 0.292,
           "p99": 0.333
         }
       },
       {
         "name": "36_fuel_plus_one",
-        "cold_us": 9.542,
-        "compile_us": 3.875,
+        "cold_us": 4.583,
+        "compile_us": 1.75,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 4.833,
-          "p95": 10.333,
-          "p99": 11.917
+          "p50": 4.125,
+          "p95": 7.125,
+          "p99": 12.334
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 1.709,
-          "p95": 3.25,
-          "p99": 4.875
+          "p50": 1.583,
+          "p95": 2.375,
+          "p99": 3.583
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -3487,31 +3487,31 @@
         "exec_us": {
           "n": 101,
           "p50": 0.167,
-          "p95": 0.209,
-          "p99": 0.209
+          "p95": 0.25,
+          "p99": 0.292
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 0.417,
-          "p95": 0.459,
-          "p99": 0.5
+          "p50": 0.416,
+          "p95": 0.5,
+          "p99": 0.584
         }
       },
       {
         "name": "37_exact_mem_ceiling",
-        "cold_us": 5.417,
-        "compile_us": 1.75,
+        "cold_us": 5.667,
+        "compile_us": 1.834,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 4.75,
-          "p95": 9.667,
-          "p99": 10.041
+          "p50": 4.875,
+          "p95": 7.583,
+          "p99": 9.25
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 1.667,
-          "p95": 3.084,
-          "p99": 3.375
+          "p50": 1.708,
+          "p95": 3.167,
+          "p99": 6.042
         },
         "failed_cold_runs": 0,
         "max_fuel": 600000,
@@ -3527,36 +3527,36 @@
           "n": 101,
           "p50": 0.167,
           "p95": 0.167,
-          "p99": 0.291
+          "p99": 0.334
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.042,
+          "p50": 0.041,
           "p95": 0.042,
-          "p99": 0.084
+          "p99": 0.083
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 0.292,
+          "p50": 0.25,
           "p95": 0.292,
-          "p99": 0.417
+          "p99": 0.459
         }
       },
       {
         "name": "38_mem_over_ceiling",
-        "cold_us": 3.708,
-        "compile_us": 3.208,
+        "cold_us": 3.875,
+        "compile_us": 3.375,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 2.083,
-          "p95": 3.5,
-          "p99": 4.958
+          "p50": 2.125,
+          "p95": 4.375,
+          "p99": 6.0
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 1.75,
-          "p95": 3.167,
-          "p99": 4.625
+          "p50": 1.792,
+          "p95": 4.0,
+          "p99": 4.958
         },
         "failed_cold_runs": 0,
         "max_fuel": 600000,
@@ -3582,26 +3582,26 @@
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 0.291,
+          "p50": 0.25,
           "p95": 0.292,
           "p99": 0.292
         }
       },
       {
         "name": "39_deep_branch_valid",
-        "cold_us": 13.333,
-        "compile_us": 4.375,
+        "cold_us": 19.708,
+        "compile_us": 5.458,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 8.25,
-          "p95": 13.125,
-          "p99": 18.292
+          "p50": 7.583,
+          "p95": 12.667,
+          "p99": 19.708
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.792,
-          "p95": 4.375,
-          "p99": 5.333
+          "p50": 2.584,
+          "p95": 4.583,
+          "p99": 5.5
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -3616,8 +3616,8 @@
         "verify_us": {
           "n": 101,
           "p50": 2.25,
-          "p95": 2.292,
-          "p99": 2.5
+          "p95": 2.375,
+          "p99": 3.667
         },
         "exec_us": {
           "n": 101,
@@ -3627,20 +3627,20 @@
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 2.459,
-          "p95": 2.542,
-          "p99": 2.791
+          "p50": 2.458,
+          "p95": 2.584,
+          "p99": 3.959
         }
       },
       {
         "name": "40_computed_array_oob",
-        "cold_us": 1.709,
+        "cold_us": 1.917,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.667,
-          "p95": 0.75,
-          "p99": 1.0
+          "p50": 0.708,
+          "p95": 0.709,
+          "p99": 1.041
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -3655,27 +3655,27 @@
         "peak_mem_bytes": 0,
         "verify_us": {
           "n": 101,
-          "p50": 0.625,
-          "p95": 0.667,
-          "p99": 0.75
+          "p50": 0.667,
+          "p95": 0.708,
+          "p99": 1.0
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
-          "p50": 0.666,
-          "p95": 0.708,
-          "p99": 0.75
+          "p50": 0.667,
+          "p95": 0.709,
+          "p99": 1.0
         }
       },
       {
         "name": "41_dead_code_cap_policy",
-        "cold_us": 1.459,
+        "cold_us": 1.917,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.458,
-          "p95": 0.542,
-          "p99": 0.708
+          "p95": 0.5,
+          "p99": 0.75
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -3691,32 +3691,32 @@
         "verify_us": {
           "n": 101,
           "p50": 0.417,
-          "p95": 0.5,
-          "p99": 0.541
+          "p95": 0.459,
+          "p99": 0.459
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
           "p50": 0.458,
-          "p95": 0.5,
-          "p99": 0.542
+          "p95": 0.459,
+          "p99": 0.5
         }
       },
       {
         "name": "42_nested_expr_stress",
-        "cold_us": 17.083,
-        "compile_us": 7.125,
+        "cold_us": 16.459,
+        "compile_us": 9.75,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 8.042,
-          "p95": 13.166,
-          "p99": 15.25
+          "p50": 7.584,
+          "p95": 12.25,
+          "p99": 17.708
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 2.959,
-          "p95": 4.708,
-          "p99": 7.125
+          "p50": 2.792,
+          "p95": 5.292,
+          "p99": 7.084
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -3730,527 +3730,527 @@
         "peak_mem_bytes": 568,
         "verify_us": {
           "n": 101,
-          "p50": 2.042,
-          "p95": 2.166,
-          "p99": 2.209
+          "p50": 1.959,
+          "p95": 2.083,
+          "p99": 2.125
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.083,
+          "p50": 0.042,
           "p95": 0.084,
           "p99": 0.084
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 2.209,
-          "p95": 2.375,
-          "p99": 2.458
+          "p50": 2.125,
+          "p95": 2.25,
+          "p99": 2.292
         }
       }
     ],
     "cli_samples": [
       {
-        "elapsed_us": 29.458,
-        "verify_us": 12.875,
-        "compile_us": 11.291,
-        "exec_us": 4.917,
+        "elapsed_us": 25.166,
+        "verify_us": 10.916,
+        "compile_us": 10.75,
+        "exec_us": 3.167,
         "name": "01_fibonacci",
-        "wall_us": 3364.417
+        "wall_us": 2501.917
       },
       {
-        "elapsed_us": 35.5,
-        "verify_us": 18.875,
-        "compile_us": 11.584,
-        "exec_us": 4.625,
+        "elapsed_us": 25.959,
+        "verify_us": 14.125,
+        "compile_us": 8.125,
+        "exec_us": 3.334,
         "name": "02_matrix_dot",
-        "wall_us": 3229.667
+        "wall_us": 2387.25
       },
       {
-        "elapsed_us": 36.333,
-        "verify_us": 20.791,
-        "compile_us": 11.125,
-        "exec_us": 3.958,
+        "elapsed_us": 35.084,
+        "verify_us": 20.709,
+        "compile_us": 9.667,
+        "exec_us": 4.292,
         "name": "03_binary_search",
-        "wall_us": 2940.208
+        "wall_us": 2570.667
       },
       {
-        "elapsed_us": 33.209,
-        "verify_us": 11.834,
-        "compile_us": 12.917,
-        "exec_us": 7.917,
-        "name": "04_variance",
-        "wall_us": 2847.5
-      },
-      {
-        "elapsed_us": 33.125,
-        "verify_us": 13.708,
-        "compile_us": 11.042,
-        "exec_us": 8.084,
-        "name": "05_gcd",
-        "wall_us": 3087.25
-      },
-      {
-        "elapsed_us": 28.75,
-        "verify_us": 9.792,
-        "compile_us": 12.875,
-        "exec_us": 5.459,
-        "name": "06_factorial",
-        "wall_us": 2994.584
-      },
-      {
-        "elapsed_us": 20.375,
-        "verify_us": 6.625,
+        "elapsed_us": 25.917,
+        "verify_us": 12.167,
         "compile_us": 8.916,
-        "exec_us": 4.5,
-        "name": "07_sine",
-        "wall_us": 2954.791
+        "exec_us": 4.292,
+        "name": "04_variance",
+        "wall_us": 2852.458
       },
       {
-        "elapsed_us": 29.458,
-        "verify_us": 13.75,
-        "compile_us": 10.833,
-        "exec_us": 4.375,
-        "name": "08_prime",
-        "wall_us": 2876.458
+        "elapsed_us": 25.458,
+        "verify_us": 12.333,
+        "compile_us": 8.083,
+        "exec_us": 4.583,
+        "name": "05_gcd",
+        "wall_us": 2998.625
       },
       {
-        "elapsed_us": 28.25,
-        "verify_us": 9.708,
-        "compile_us": 8.791,
-        "exec_us": 9.375,
-        "name": "09_triangular",
-        "wall_us": 2666.291
+        "elapsed_us": 30.541,
+        "verify_us": 13.458,
+        "compile_us": 10.125,
+        "exec_us": 6.542,
+        "name": "06_factorial",
+        "wall_us": 3639.208
       },
       {
-        "elapsed_us": 29.208,
-        "verify_us": 12.667,
-        "compile_us": 11.917,
-        "exec_us": 4.209,
-        "name": "10_nested",
-        "wall_us": 2775.542
-      },
-      {
-        "elapsed_us": 28.041,
-        "verify_us": 6.875,
-        "compile_us": 9.709,
-        "exec_us": 11.167,
-        "name": "11_spin",
-        "wall_us": 2866.084
-      },
-      {
-        "elapsed_us": 28.458,
-        "verify_us": 8.208,
-        "compile_us": 9.833,
-        "exec_us": 10.125,
-        "name": "12_stalled",
-        "wall_us": 2749.917
-      },
-      {
-        "elapsed_us": 29.375,
-        "verify_us": 9.666,
-        "compile_us": 13.583,
-        "exec_us": 5.667,
-        "name": "13_huge_range",
-        "wall_us": 2777.375
-      },
-      {
-        "elapsed_us": 31.292,
-        "verify_us": 6.084,
-        "compile_us": 10.208,
-        "exec_us": 14.542,
-        "name": "14_recursive",
-        "wall_us": 2672.792
-      },
-      {
-        "elapsed_us": 13.666,
-        "verify_us": 4.916,
+        "elapsed_us": 23.292,
+        "verify_us": 9.875,
         "compile_us": 8.459,
-        "exec_us": 0.125,
-        "name": "15_allocation",
-        "wall_us": 2790.916
+        "exec_us": 4.541,
+        "name": "07_sine",
+        "wall_us": 3223.958
       },
       {
-        "elapsed_us": 17.208,
-        "verify_us": 4.792,
-        "compile_us": 11.959,
-        "exec_us": 0.125,
-        "name": "16_aggregate",
-        "wall_us": 3234.292
+        "elapsed_us": 30.625,
+        "verify_us": 15.875,
+        "compile_us": 9.209,
+        "exec_us": 4.917,
+        "name": "08_prime",
+        "wall_us": 3123.792
+      },
+      {
+        "elapsed_us": 27.125,
+        "verify_us": 12.083,
+        "compile_us": 7.666,
+        "exec_us": 7.0,
+        "name": "09_triangular",
+        "wall_us": 2985.875
+      },
+      {
+        "elapsed_us": 29.75,
+        "verify_us": 14.125,
+        "compile_us": 8.042,
+        "exec_us": 7.167,
+        "name": "10_nested",
+        "wall_us": 2782.375
+      },
+      {
+        "elapsed_us": 23.5,
+        "verify_us": 7.833,
+        "compile_us": 7.708,
+        "exec_us": 7.625,
+        "name": "11_spin",
+        "wall_us": 2881.708
+      },
+      {
+        "elapsed_us": 22.584,
+        "verify_us": 9.125,
+        "compile_us": 6.709,
+        "exec_us": 6.417,
+        "name": "12_stalled",
+        "wall_us": 2817.584
+      },
+      {
+        "elapsed_us": 22.875,
+        "verify_us": 9.584,
+        "compile_us": 7.292,
+        "exec_us": 5.709,
+        "name": "13_huge_range",
+        "wall_us": 2999.208
       },
       {
         "elapsed_us": 29.125,
-        "verify_us": 7.083,
-        "compile_us": 12.292,
-        "exec_us": 9.292,
-        "name": "29_dynamic_index",
-        "wall_us": 3405.333
+        "verify_us": 9.084,
+        "compile_us": 7.834,
+        "exec_us": 11.875,
+        "name": "14_recursive",
+        "wall_us": 2891.875
       },
       {
-        "elapsed_us": 29.708,
-        "verify_us": 7.791,
-        "compile_us": 11.708,
-        "exec_us": 9.916,
-        "name": "30_dynamic_zero",
-        "wall_us": 3349.583
-      },
-      {
-        "elapsed_us": 43.792,
-        "verify_us": 14.792,
-        "compile_us": 15.834,
-        "exec_us": 12.334,
-        "name": "32_signed_min_div_neg1",
-        "wall_us": 3502.5
-      },
-      {
-        "elapsed_us": 36.375,
-        "verify_us": 17.166,
-        "compile_us": 13.375,
-        "exec_us": 5.25,
-        "name": "33_loop_relational_safe",
-        "wall_us": 4105.417
-      },
-      {
-        "elapsed_us": 26.833,
-        "verify_us": 5.75,
-        "compile_us": 11.333,
-        "exec_us": 9.375,
-        "name": "35_exact_fuel_boundary",
-        "wall_us": 3732.625
-      },
-      {
-        "elapsed_us": 29.292,
-        "verify_us": 5.708,
-        "compile_us": 10.833,
-        "exec_us": 12.375,
-        "name": "36_fuel_plus_one",
-        "wall_us": 3411.5
-      },
-      {
-        "elapsed_us": 27.459,
-        "verify_us": 5.709,
-        "compile_us": 10.25,
-        "exec_us": 11.167,
-        "name": "37_exact_mem_ceiling",
-        "wall_us": 3341.125
-      },
-      {
-        "elapsed_us": 17.916,
-        "verify_us": 6.625,
-        "compile_us": 10.791,
+        "elapsed_us": 16.292,
+        "verify_us": 7.959,
+        "compile_us": 7.834,
         "exec_us": 0.25,
+        "name": "15_allocation",
+        "wall_us": 3260.083
+      },
+      {
+        "elapsed_us": 19.291,
+        "verify_us": 9.708,
+        "compile_us": 9.166,
+        "exec_us": 0.208,
+        "name": "16_aggregate",
+        "wall_us": 3693.0
+      },
+      {
+        "elapsed_us": 20.209,
+        "verify_us": 6.667,
+        "compile_us": 7.333,
+        "exec_us": 5.875,
+        "name": "29_dynamic_index",
+        "wall_us": 2688.917
+      },
+      {
+        "elapsed_us": 21.875,
+        "verify_us": 6.083,
+        "compile_us": 5.625,
+        "exec_us": 9.791,
+        "name": "30_dynamic_zero",
+        "wall_us": 2555.333
+      },
+      {
+        "elapsed_us": 26.5,
+        "verify_us": 9.958,
+        "compile_us": 10.167,
+        "exec_us": 5.917,
+        "name": "32_signed_min_div_neg1",
+        "wall_us": 2608.916
+      },
+      {
+        "elapsed_us": 24.375,
+        "verify_us": 13.166,
+        "compile_us": 7.291,
+        "exec_us": 3.417,
+        "name": "33_loop_relational_safe",
+        "wall_us": 2630.042
+      },
+      {
+        "elapsed_us": 19.708,
+        "verify_us": 5.833,
+        "compile_us": 7.25,
+        "exec_us": 6.292,
+        "name": "35_exact_fuel_boundary",
+        "wall_us": 2582.5
+      },
+      {
+        "elapsed_us": 20.166,
+        "verify_us": 6.125,
+        "compile_us": 5.542,
+        "exec_us": 8.25,
+        "name": "36_fuel_plus_one",
+        "wall_us": 2868.625
+      },
+      {
+        "elapsed_us": 17.25,
+        "verify_us": 5.667,
+        "compile_us": 5.292,
+        "exec_us": 5.916,
+        "name": "37_exact_mem_ceiling",
+        "wall_us": 2595.042
+      },
+      {
+        "elapsed_us": 10.833,
+        "verify_us": 5.416,
+        "compile_us": 5.083,
+        "exec_us": 0.125,
         "name": "38_mem_over_ceiling",
-        "wall_us": 3431.167
+        "wall_us": 2514.5
       },
       {
-        "elapsed_us": 58.167,
-        "verify_us": 17.917,
-        "compile_us": 16.666,
-        "exec_us": 22.625,
+        "elapsed_us": 33.833,
+        "verify_us": 15.625,
+        "compile_us": 11.917,
+        "exec_us": 5.75,
         "name": "39_deep_branch_valid",
-        "wall_us": 3663.042
+        "wall_us": 4001.833
       },
       {
-        "elapsed_us": 33.208,
-        "verify_us": 10.833,
-        "compile_us": 12.333,
-        "exec_us": 9.5,
+        "elapsed_us": 27.5,
+        "verify_us": 11.709,
+        "compile_us": 9.292,
+        "exec_us": 5.875,
         "name": "42_nested_expr_stress",
-        "wall_us": 3859.5
+        "wall_us": 2871.709
       }
     ],
     "cli_first_us": {
       "n": 26,
-      "p50": 29.292,
-      "p95": 43.792,
-      "p99": 58.167
+      "p50": 24.375,
+      "p95": 33.833,
+      "p99": 35.084
     },
     "cli_compile_us": {
       "n": 26,
-      "p50": 11.291,
-      "p95": 15.834,
-      "p99": 16.666
+      "p50": 7.834,
+      "p95": 10.75,
+      "p99": 11.917
     },
     "cli_verify_us": {
       "n": 26,
-      "p50": 9.666,
-      "p95": 18.875,
-      "p99": 20.791
+      "p50": 9.875,
+      "p95": 15.875,
+      "p99": 20.709
     },
     "cli_exec_us": {
       "n": 26,
-      "p50": 7.917,
-      "p95": 14.542,
-      "p99": 22.625
+      "p50": 5.75,
+      "p95": 9.791,
+      "p99": 11.875
     },
     "cli_wall_us": {
       "n": 26,
-      "p50": 3087.25,
-      "p95": 3859.5,
-      "p99": 4105.417
+      "p50": 2852.458,
+      "p95": 3693.0,
+      "p99": 4001.833
     }
   },
   "speedup": {
     "suite": {
-      "p50": 1.3617,
-      "p95": 1.7211,
-      "p99": 1.4848
+      "p50": 1.0893,
+      "p95": 1.5519,
+      "p99": 1.0687
     },
     "matrix_dot": {
-      "p50": 10.5884,
-      "p95": 12.6733,
-      "p99": 15.9094
+      "p50": 7.4116,
+      "p95": 2.4603,
+      "p99": 1.6971
     },
     "prime_sieve": {
-      "p50": 5.1124,
-      "p95": 7.3713,
-      "p99": 15.1075
+      "p50": 4.9851,
+      "p95": 2.9026,
+      "p99": 2.381
     },
     "nested_loops": {
-      "p50": 9.9448,
-      "p95": 14.5636,
-      "p99": 14.71
+      "p50": 11.7956,
+      "p95": 11.0959,
+      "p99": 11.4871
     }
   },
   "parity_mismatches": 0,
   "cli_samples": [
     {
-      "elapsed_us": 17.916,
-      "verify_us": 13.791,
-      "compile_us": 2.25,
-      "exec_us": 1.416,
+      "elapsed_us": 16.792,
+      "verify_us": 14.417,
+      "compile_us": 0.625,
+      "exec_us": 1.333,
       "name": "01_fibonacci",
-      "wall_us": 3552.167
+      "wall_us": 4228.25
     },
     {
-      "elapsed_us": 22.916,
-      "verify_us": 18.833,
-      "compile_us": 2.083,
-      "exec_us": 1.541,
+      "elapsed_us": 26.625,
+      "verify_us": 22.875,
+      "compile_us": 1.458,
+      "exec_us": 1.75,
       "name": "02_matrix_dot",
-      "wall_us": 3239.916
+      "wall_us": 3876.917
     },
     {
-      "elapsed_us": 25.417,
-      "verify_us": 20.917,
-      "compile_us": 2.375,
-      "exec_us": 1.708,
+      "elapsed_us": 31.458,
+      "verify_us": 28.125,
+      "compile_us": 1.041,
+      "exec_us": 1.875,
       "name": "03_binary_search",
-      "wall_us": 3029.625
+      "wall_us": 3710.625
     },
     {
-      "elapsed_us": 16.25,
-      "verify_us": 12.334,
-      "compile_us": 2.084,
-      "exec_us": 1.375,
+      "elapsed_us": 18.75,
+      "verify_us": 15.916,
+      "compile_us": 0.834,
+      "exec_us": 1.458,
       "name": "04_variance",
-      "wall_us": 3451.25
+      "wall_us": 3534.5
     },
     {
-      "elapsed_us": 14.167,
-      "verify_us": 11.125,
-      "compile_us": 1.792,
-      "exec_us": 0.917,
-      "name": "05_gcd",
-      "wall_us": 3402.459
-    },
-    {
-      "elapsed_us": 16.0,
-      "verify_us": 11.583,
-      "compile_us": 2.208,
-      "exec_us": 1.833,
-      "name": "06_factorial",
-      "wall_us": 3611.666
-    },
-    {
-      "elapsed_us": 10.0,
-      "verify_us": 6.667,
-      "compile_us": 1.833,
+      "elapsed_us": 12.709,
+      "verify_us": 10.709,
+      "compile_us": 0.542,
       "exec_us": 1.167,
-      "name": "07_sine",
-      "wall_us": 2996.291
+      "name": "05_gcd",
+      "wall_us": 3205.333
     },
     {
-      "elapsed_us": 24.333,
-      "verify_us": 14.208,
-      "compile_us": 6.083,
-      "exec_us": 3.541,
-      "name": "08_prime",
-      "wall_us": 3091.5
-    },
-    {
-      "elapsed_us": 15.25,
-      "verify_us": 10.459,
-      "compile_us": 1.875,
-      "exec_us": 2.542,
-      "name": "09_triangular",
-      "wall_us": 3154.083
-    },
-    {
-      "elapsed_us": 17.375,
-      "verify_us": 13.584,
-      "compile_us": 2.083,
+      "elapsed_us": 11.584,
+      "verify_us": 9.125,
+      "compile_us": 0.625,
       "exec_us": 1.375,
+      "name": "06_factorial",
+      "wall_us": 2656.875
+    },
+    {
+      "elapsed_us": 8.334,
+      "verify_us": 7.375,
+      "compile_us": 0.292,
+      "exec_us": 0.375,
+      "name": "07_sine",
+      "wall_us": 2992.584
+    },
+    {
+      "elapsed_us": 17.5,
+      "verify_us": 12.666,
+      "compile_us": 0.708,
+      "exec_us": 3.708,
+      "name": "08_prime",
+      "wall_us": 2616.583
+    },
+    {
+      "elapsed_us": 12.584,
+      "verify_us": 9.375,
+      "compile_us": 0.542,
+      "exec_us": 2.375,
+      "name": "09_triangular",
+      "wall_us": 2511.459
+    },
+    {
+      "elapsed_us": 14.709,
+      "verify_us": 12.542,
+      "compile_us": 0.541,
+      "exec_us": 1.167,
       "name": "10_nested",
-      "wall_us": 2886.625
+      "wall_us": 2535.542
     },
     {
-      "elapsed_us": 12.041,
-      "verify_us": 6.833,
-      "compile_us": 1.666,
-      "exec_us": 3.291,
+      "elapsed_us": 10.75,
+      "verify_us": 7.083,
+      "compile_us": 0.416,
+      "exec_us": 2.958,
       "name": "11_spin",
-      "wall_us": 2963.625
+      "wall_us": 3039.0
     },
     {
-      "elapsed_us": 14.167,
-      "verify_us": 8.792,
-      "compile_us": 1.667,
-      "exec_us": 3.417,
+      "elapsed_us": 11.375,
+      "verify_us": 7.708,
+      "compile_us": 0.375,
+      "exec_us": 2.958,
       "name": "12_stalled",
-      "wall_us": 2834.333
+      "wall_us": 2932.375
     },
     {
-      "elapsed_us": 14.291,
-      "verify_us": 9.958,
-      "compile_us": 1.75,
-      "exec_us": 2.208,
+      "elapsed_us": 12.917,
+      "verify_us": 9.0,
+      "compile_us": 0.583,
+      "exec_us": 3.0,
       "name": "13_huge_range",
-      "wall_us": 2948.167
+      "wall_us": 2920.833
     },
     {
-      "elapsed_us": 15.875,
-      "verify_us": 6.125,
-      "compile_us": 1.792,
-      "exec_us": 7.459,
+      "elapsed_us": 14.792,
+      "verify_us": 6.833,
+      "compile_us": 0.5,
+      "exec_us": 6.958,
       "name": "14_recursive",
-      "wall_us": 2806.25
+      "wall_us": 2778.583
     },
     {
-      "elapsed_us": 7.583,
-      "verify_us": 5.167,
-      "compile_us": 1.792,
-      "exec_us": 0.292,
+      "elapsed_us": 6.209,
+      "verify_us": 5.5,
+      "compile_us": 0.333,
+      "exec_us": 0.125,
       "name": "15_allocation",
-      "wall_us": 3272.375
+      "wall_us": 2697.083
     },
     {
-      "elapsed_us": 6.917,
-      "verify_us": 4.75,
-      "compile_us": 1.75,
-      "exec_us": 0.167,
+      "elapsed_us": 6.166,
+      "verify_us": 5.5,
+      "compile_us": 0.333,
+      "exec_us": 0.083,
       "name": "16_aggregate",
-      "wall_us": 2939.625
+      "wall_us": 2633.083
     },
     {
-      "elapsed_us": 11.959,
-      "verify_us": 5.667,
-      "compile_us": 2.042,
-      "exec_us": 3.958,
+      "elapsed_us": 13.667,
+      "verify_us": 8.792,
+      "compile_us": 0.666,
+      "exec_us": 3.708,
       "name": "29_dynamic_index",
-      "wall_us": 3040.167
+      "wall_us": 3568.166
     },
     {
-      "elapsed_us": 12.084,
-      "verify_us": 6.209,
-      "compile_us": 1.875,
-      "exec_us": 3.792,
+      "elapsed_us": 13.916,
+      "verify_us": 8.958,
+      "compile_us": 0.75,
+      "exec_us": 3.917,
       "name": "30_dynamic_zero",
-      "wall_us": 2925.667
+      "wall_us": 3325.916
     },
     {
-      "elapsed_us": 16.417,
-      "verify_us": 11.875,
-      "compile_us": 2.083,
-      "exec_us": 2.0,
+      "elapsed_us": 18.709,
+      "verify_us": 14.125,
+      "compile_us": 0.875,
+      "exec_us": 3.125,
       "name": "32_signed_min_div_neg1",
-      "wall_us": 2845.625
+      "wall_us": 3222.041
     },
     {
-      "elapsed_us": 18.667,
-      "verify_us": 14.542,
-      "compile_us": 2.292,
-      "exec_us": 1.334,
+      "elapsed_us": 19.542,
+      "verify_us": 16.542,
+      "compile_us": 0.917,
+      "exec_us": 1.5,
       "name": "33_loop_relational_safe",
-      "wall_us": 2858.083
+      "wall_us": 3100.125
     },
     {
-      "elapsed_us": 11.417,
-      "verify_us": 4.792,
-      "compile_us": 1.875,
-      "exec_us": 4.417,
+      "elapsed_us": 9.833,
+      "verify_us": 5.708,
+      "compile_us": 0.583,
+      "exec_us": 3.333,
       "name": "35_exact_fuel_boundary",
-      "wall_us": 2860.417
+      "wall_us": 2737.166
     },
     {
-      "elapsed_us": 13.459,
-      "verify_us": 4.75,
-      "compile_us": 1.708,
-      "exec_us": 6.666,
+      "elapsed_us": 12.042,
+      "verify_us": 5.75,
+      "compile_us": 0.375,
+      "exec_us": 5.667,
       "name": "36_fuel_plus_one",
-      "wall_us": 3235.5
+      "wall_us": 2586.625
     },
     {
-      "elapsed_us": 10.25,
-      "verify_us": 4.834,
-      "compile_us": 1.709,
-      "exec_us": 3.5,
+      "elapsed_us": 9.292,
+      "verify_us": 5.834,
+      "compile_us": 0.458,
+      "exec_us": 2.625,
       "name": "37_exact_mem_ceiling",
-      "wall_us": 3040.75
+      "wall_us": 2586.291
     },
     {
-      "elapsed_us": 7.333,
-      "verify_us": 4.875,
-      "compile_us": 1.875,
-      "exec_us": 0.291,
+      "elapsed_us": 6.166,
+      "verify_us": 5.416,
+      "compile_us": 0.417,
+      "exec_us": 0.084,
       "name": "38_mem_over_ceiling",
-      "wall_us": 3008.75
+      "wall_us": 2553.375
     },
     {
-      "elapsed_us": 21.542,
-      "verify_us": 16.417,
-      "compile_us": 2.209,
-      "exec_us": 1.708,
+      "elapsed_us": 16.875,
+      "verify_us": 13.667,
+      "compile_us": 0.834,
+      "exec_us": 1.042,
       "name": "39_deep_branch_valid",
-      "wall_us": 3031.166
+      "wall_us": 2799.5
     },
     {
-      "elapsed_us": 13.875,
-      "verify_us": 10.083,
-      "compile_us": 1.958,
-      "exec_us": 1.334,
+      "elapsed_us": 11.667,
+      "verify_us": 9.75,
+      "compile_us": 0.666,
+      "exec_us": 0.791,
       "name": "42_nested_expr_stress",
-      "wall_us": 2892.291
+      "wall_us": 2538.0
     }
   ],
   "cli_first_us": {
     "n": 26,
-    "p50": 14.167,
-    "p95": 24.333,
-    "p99": 25.417
+    "p50": 12.709,
+    "p95": 26.625,
+    "p99": 31.458
   },
   "cli_compile_us": {
     "n": 26,
-    "p50": 1.875,
-    "p95": 2.375,
-    "p99": 6.083
+    "p50": 0.583,
+    "p95": 1.041,
+    "p99": 1.458
   },
   "cli_verify_us": {
     "n": 26,
-    "p50": 9.958,
-    "p95": 18.833,
-    "p99": 20.917
+    "p50": 9.0,
+    "p95": 22.875,
+    "p99": 28.125
   },
   "cli_exec_us": {
     "n": 26,
-    "p50": 1.708,
-    "p95": 6.666,
-    "p99": 7.459
+    "p50": 1.75,
+    "p95": 5.667,
+    "p99": 6.958
   },
   "cli_wall_us": {
     "n": 26,
-    "p50": 3008.75,
-    "p95": 3552.167,
-    "p99": 3611.666
+    "p50": 2799.5,
+    "p95": 3876.917,
+    "p99": 4228.25
   },
   "standalone_interpreter": {
     "schema_version": 4,
@@ -4278,139 +4278,139 @@
     "mismatches": 0,
     "verify_us": {
       "n": 4242,
-      "p50": 0.417,
-      "p95": 2.541,
-      "p99": 4.0
+      "p50": 0.416,
+      "p95": 3.25,
+      "p99": 7.083
     },
     "exec_us": {
       "n": 2626,
-      "p50": 0.166,
-      "p95": 1.917,
-      "p99": 3.042
+      "p50": 0.125,
+      "p95": 1.75,
+      "p99": 3.0
     },
     "elapsed_us": {
       "n": 4242,
-      "p50": 0.459,
-      "p95": 3.667,
-      "p99": 5.083
+      "p50": 0.458,
+      "p95": 4.125,
+      "p99": 10.292
     },
     "first_pass_us": {
       "n": 42,
-      "p50": 1.708,
-      "p95": 12.584,
-      "p99": 41.875
+      "p50": 1.917,
+      "p95": 10.5,
+      "p99": 51.0
     },
     "cold_us": {
       "n": 4242,
       "p50": 0.542,
-      "p95": 4.458,
-      "p99": 6.0
+      "p95": 4.625,
+      "p99": 10.209
     },
     "cold_executed_us": {
       "n": 2626,
       "p50": 1.375,
-      "p95": 4.75,
-      "p99": 9.416
+      "p95": 5.375,
+      "p99": 16.167
     },
     "compile_us": {
       "n": 2626,
       "p50": 0.083,
-      "p95": 0.167,
-      "p99": 0.75
+      "p95": 0.25,
+      "p99": 0.791
     },
     "workloads": {
       "matrix_dot": {
         "result": "1431655424",
         "matched": true,
-        "cold_us": 96.208,
+        "cold_us": 107.959,
         "fuel_used": 38995,
         "peak_mem_bytes": 32992,
         "verify_us": {
           "n": 101,
-          "p50": 2.458,
-          "p95": 2.708,
-          "p99": 3.625
+          "p50": 2.5,
+          "p95": 4.75,
+          "p99": 6.042
         },
         "exec_us": {
           "n": 101,
-          "p50": 86.625,
-          "p95": 88.792,
-          "p99": 96.375
+          "p50": 93.458,
+          "p95": 125.958,
+          "p99": 136.958
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 89.209,
-          "p95": 91.333,
-          "p99": 100.208
+          "p50": 96.5,
+          "p95": 129.709,
+          "p99": 140.292
         }
       },
       "prime_sieve": {
         "result": "97",
         "matched": true,
-        "cold_us": 40.416,
+        "cold_us": 37.542,
         "fuel_used": 10763,
         "peak_mem_bytes": 4304,
         "verify_us": {
           "n": 101,
-          "p50": 2.792,
-          "p95": 3.25,
-          "p99": 4.459
+          "p50": 2.834,
+          "p95": 3.5,
+          "p99": 4.458
         },
         "exec_us": {
           "n": 101,
-          "p50": 26.416,
-          "p95": 27.125,
-          "p99": 28.208
+          "p50": 26.041,
+          "p95": 37.333,
+          "p99": 38.333
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 29.292,
-          "p95": 30.083,
-          "p99": 44.5
+          "p50": 29.041,
+          "p95": 40.375,
+          "p99": 42.0
         }
       },
       "nested_loops": {
         "result": "24502500",
         "matched": true,
-        "cold_us": 243.75,
+        "cold_us": 218.541,
         "fuel_used": 71110,
         "peak_mem_bytes": 176,
         "verify_us": {
           "n": 101,
-          "p50": 2.333,
-          "p95": 2.459,
-          "p99": 3.333
+          "p50": 2.375,
+          "p95": 5.25,
+          "p99": 6.375
         },
         "exec_us": {
           "n": 101,
-          "p50": 231.792,
-          "p95": 235.75,
-          "p99": 254.834
+          "p50": 200.083,
+          "p95": 256.083,
+          "p99": 382.667
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 234.25,
-          "p95": 238.209,
-          "p99": 257.334
+          "p50": 202.667,
+          "p95": 260.166,
+          "p99": 385.25
         }
       }
     },
     "payloads": [
       {
         "name": "01_fibonacci",
-        "cold_us": 41.875,
-        "compile_us": 0.458,
+        "cold_us": 51.0,
+        "compile_us": 0.667,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 2.042,
+          "p50": 2.416,
           "p95": 8.875,
-          "p99": 41.875
+          "p99": 38.5
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 0.084,
-          "p95": 0.458,
-          "p99": 1.459
+          "p50": 0.125,
+          "p95": 0.916,
+          "p99": 1.208
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -4424,38 +4424,38 @@
         "peak_mem_bytes": 144,
         "verify_us": {
           "n": 101,
-          "p50": 1.416,
-          "p95": 1.542,
-          "p99": 2.209
+          "p50": 1.75,
+          "p95": 2.25,
+          "p99": 5.875
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.292,
-          "p95": 0.334,
-          "p99": 0.375
+          "p50": 0.375,
+          "p95": 0.458,
+          "p99": 0.541
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 1.792,
-          "p95": 1.958,
-          "p99": 2.667
+          "p50": 2.292,
+          "p95": 2.875,
+          "p99": 6.5
         }
       },
       {
         "name": "02_matrix_dot",
-        "cold_us": 9.583,
-        "compile_us": 0.708,
+        "cold_us": 10.5,
+        "compile_us": 0.666,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 3.125,
-          "p95": 4.708,
-          "p99": 6.167
+          "p50": 4.0,
+          "p95": 5.417,
+          "p99": 8.5
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 0.125,
-          "p95": 0.25,
-          "p99": 1.875
+          "p50": 0.166,
+          "p95": 0.209,
+          "p99": 1.417
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -4469,38 +4469,38 @@
         "peak_mem_bytes": 288,
         "verify_us": {
           "n": 101,
-          "p50": 2.625,
-          "p95": 2.709,
-          "p99": 2.75
+          "p50": 3.292,
+          "p95": 4.042,
+          "p99": 6.834
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.291,
-          "p95": 0.292,
-          "p99": 0.292
+          "p50": 0.375,
+          "p95": 0.5,
+          "p99": 0.917
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 2.959,
-          "p95": 3.084,
-          "p99": 3.166
+          "p50": 3.792,
+          "p95": 4.625,
+          "p99": 16.375
         }
       },
       {
         "name": "03_binary_search",
-        "cold_us": 12.584,
-        "compile_us": 0.584,
+        "cold_us": 28.833,
+        "compile_us": 1.417,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 4.792,
-          "p95": 12.584,
-          "p99": 29.167
+          "p50": 5.0,
+          "p95": 24.917,
+          "p99": 28.833
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.125,
-          "p95": 0.584,
-          "p99": 1.625
+          "p95": 0.5,
+          "p99": 1.417
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -4514,38 +4514,38 @@
         "peak_mem_bytes": 392,
         "verify_us": {
           "n": 101,
-          "p50": 3.958,
-          "p95": 4.166,
-          "p99": 4.292
+          "p50": 4.916,
+          "p95": 16.0,
+          "p99": 27.125
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.542,
-          "p95": 0.584,
-          "p99": 0.625
+          "p50": 0.666,
+          "p95": 1.0,
+          "p99": 1.458
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 4.584,
-          "p95": 4.833,
-          "p99": 5.0
+          "p50": 5.792,
+          "p95": 18.0,
+          "p99": 27.958
         }
       },
       {
         "name": "04_variance",
-        "cold_us": 5.167,
-        "compile_us": 0.541,
+        "cold_us": 6.667,
+        "compile_us": 0.666,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 1.833,
-          "p95": 2.833,
-          "p99": 5.167
+          "p50": 2.208,
+          "p95": 3.208,
+          "p99": 6.209
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 0.167,
-          "p95": 0.209,
-          "p99": 1.083
+          "p50": 0.25,
+          "p95": 0.375,
+          "p99": 0.666
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -4559,38 +4559,38 @@
         "peak_mem_bytes": 360,
         "verify_us": {
           "n": 101,
-          "p50": 1.25,
-          "p95": 1.375,
-          "p99": 1.375
+          "p50": 1.208,
+          "p95": 1.75,
+          "p99": 15.333
         },
         "exec_us": {
           "n": 101,
           "p50": 0.25,
-          "p95": 0.292,
-          "p99": 0.292
+          "p95": 0.375,
+          "p99": 0.958
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 1.625,
-          "p95": 1.75,
-          "p99": 1.792
+          "p50": 1.583,
+          "p95": 2.458,
+          "p99": 16.541
         }
       },
       {
         "name": "05_gcd",
-        "cold_us": 5.792,
-        "compile_us": 0.417,
+        "cold_us": 5.417,
+        "compile_us": 0.791,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 1.416,
-          "p95": 2.25,
-          "p99": 2.792
+          "p50": 1.375,
+          "p95": 2.792,
+          "p99": 5.417
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.083,
           "p95": 0.125,
-          "p99": 0.417
+          "p99": 0.791
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -4604,38 +4604,38 @@
         "peak_mem_bytes": 112,
         "verify_us": {
           "n": 101,
-          "p50": 1.083,
-          "p95": 1.208,
-          "p99": 1.25
+          "p50": 1.084,
+          "p95": 1.209,
+          "p99": 15.167
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.083,
+          "p50": 0.084,
           "p95": 0.125,
           "p99": 0.125
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 1.25,
-          "p95": 1.375,
-          "p99": 1.417
+          "p50": 1.292,
+          "p95": 1.417,
+          "p99": 15.417
         }
       },
       {
         "name": "06_factorial",
-        "cold_us": 4.083,
-        "compile_us": 0.417,
+        "cold_us": 3.875,
+        "compile_us": 0.333,
         "cold_distribution_us": {
           "n": 101,
           "p50": 1.5,
-          "p95": 2.625,
-          "p99": 4.083
+          "p95": 2.208,
+          "p99": 3.875
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.125,
-          "p95": 0.292,
-          "p99": 1.125
+          "p95": 0.166,
+          "p99": 0.333
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -4649,38 +4649,38 @@
         "peak_mem_bytes": 792,
         "verify_us": {
           "n": 101,
-          "p50": 0.834,
-          "p95": 0.917,
-          "p99": 1.0
+          "p50": 0.959,
+          "p95": 2.0,
+          "p99": 23.25
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.375,
-          "p95": 0.417,
-          "p99": 0.459
+          "p50": 0.417,
+          "p95": 0.584,
+          "p99": 1.084
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 1.334,
-          "p95": 1.417,
-          "p99": 1.5
+          "p50": 1.541,
+          "p95": 2.667,
+          "p99": 24.833
         }
       },
       {
         "name": "07_sine",
         "cold_us": 1.333,
-        "compile_us": 0.125,
+        "compile_us": 0.209,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.375,
-          "p95": 0.5,
-          "p99": 2.75
+          "p50": 0.417,
+          "p95": 0.458,
+          "p99": 0.583
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 0.042,
+          "p50": 0.083,
           "p95": 0.084,
-          "p99": 0.25
+          "p99": 0.084
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -4694,9 +4694,9 @@
         "peak_mem_bytes": 64,
         "verify_us": {
           "n": 101,
-          "p50": 0.167,
-          "p95": 0.209,
-          "p99": 0.209
+          "p50": 0.208,
+          "p95": 0.292,
+          "p99": 0.334
         },
         "exec_us": {
           "n": 101,
@@ -4706,26 +4706,26 @@
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 0.291,
-          "p95": 0.292,
-          "p99": 0.334
+          "p50": 0.333,
+          "p95": 0.417,
+          "p99": 0.417
         }
       },
       {
         "name": "08_prime",
-        "cold_us": 9.416,
-        "compile_us": 0.833,
+        "cold_us": 9.875,
+        "compile_us": 0.625,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 4.459,
-          "p95": 5.0,
-          "p99": 7.25
+          "p50": 4.625,
+          "p95": 18.208,
+          "p99": 68.834
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 0.125,
-          "p95": 0.208,
-          "p99": 0.833
+          "p50": 0.166,
+          "p95": 0.667,
+          "p99": 1.584
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -4739,38 +4739,38 @@
         "peak_mem_bytes": 232,
         "verify_us": {
           "n": 101,
-          "p50": 1.916,
-          "p95": 2.5,
-          "p99": 7.584
+          "p50": 1.709,
+          "p95": 9.625,
+          "p99": 35.875
         },
         "exec_us": {
           "n": 101,
-          "p50": 2.917,
-          "p95": 3.542,
-          "p99": 4.708
+          "p50": 2.333,
+          "p95": 9.5,
+          "p99": 18.541
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 4.959,
-          "p95": 6.458,
-          "p99": 14.125
+          "p50": 4.167,
+          "p95": 21.167,
+          "p99": 46.333
         }
       },
       {
         "name": "09_triangular",
-        "cold_us": 18.041,
-        "compile_us": 0.459,
+        "cold_us": 7.917,
+        "compile_us": 2.375,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 3.708,
-          "p95": 4.708,
-          "p99": 15.167
+          "p50": 2.958,
+          "p95": 4.5,
+          "p99": 12.125
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 0.084,
-          "p95": 0.166,
-          "p99": 0.292
+          "p50": 0.083,
+          "p95": 0.125,
+          "p99": 0.417
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -4784,38 +4784,38 @@
         "peak_mem_bytes": 120,
         "verify_us": {
           "n": 101,
-          "p50": 1.0,
-          "p95": 1.375,
-          "p99": 3.75
+          "p50": 0.958,
+          "p95": 1.084,
+          "p99": 5.208
         },
         "exec_us": {
           "n": 101,
-          "p50": 1.916,
-          "p95": 2.042,
-          "p99": 2.416
+          "p50": 1.75,
+          "p95": 1.834,
+          "p99": 1.958
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 3.0,
-          "p95": 3.667,
-          "p99": 13.458
+          "p50": 2.792,
+          "p95": 3.125,
+          "p99": 7.875
         }
       },
       {
         "name": "10_nested",
-        "cold_us": 6.458,
-        "compile_us": 0.5,
+        "cold_us": 6.625,
+        "compile_us": 0.375,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 2.5,
-          "p95": 2.917,
-          "p99": 6.458
+          "p50": 2.458,
+          "p95": 2.542,
+          "p99": 5.0
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 0.084,
+          "p50": 0.083,
           "p95": 0.125,
-          "p99": 0.5
+          "p99": 0.25
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -4829,38 +4829,38 @@
         "peak_mem_bytes": 176,
         "verify_us": {
           "n": 101,
-          "p50": 1.917,
-          "p95": 1.959,
-          "p99": 2.042
+          "p50": 1.875,
+          "p95": 2.0,
+          "p99": 2.292
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.417,
-          "p95": 0.459,
-          "p99": 0.5
+          "p50": 0.333,
+          "p95": 0.375,
+          "p99": 0.458
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 2.417,
-          "p95": 2.5,
-          "p99": 2.542
+          "p50": 2.333,
+          "p95": 2.459,
+          "p99": 2.75
         }
       },
       {
         "name": "11_spin",
-        "cold_us": 1.875,
-        "compile_us": 0.25,
+        "cold_us": 1.459,
+        "compile_us": 0.125,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.625,
-          "p95": 2.042,
-          "p99": 14.459
+          "p50": 0.583,
+          "p95": 0.625,
+          "p99": 0.916
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 0.083,
-          "p95": 0.209,
-          "p99": 0.834
+          "p50": 0.042,
+          "p95": 0.084,
+          "p99": 0.125
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -4875,37 +4875,37 @@
         "verify_us": {
           "n": 101,
           "p50": 0.292,
-          "p95": 0.334,
-          "p99": 0.458
+          "p95": 0.333,
+          "p99": 0.334
         },
         "exec_us": {
           "n": 101,
           "p50": 0.083,
           "p95": 0.125,
-          "p99": 0.167
+          "p99": 0.125
         },
         "elapsed_us": {
           "n": 101,
           "p50": 0.458,
           "p95": 0.5,
-          "p99": 0.666
+          "p99": 0.542
         }
       },
       {
         "name": "12_stalled",
-        "cold_us": 2.666,
-        "compile_us": 0.25,
+        "cold_us": 3.083,
+        "compile_us": 0.917,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.834,
-          "p95": 1.208,
-          "p99": 14.125
+          "p50": 0.875,
+          "p95": 1.0,
+          "p99": 2.416
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.083,
           "p95": 0.125,
-          "p99": 0.875
+          "p99": 0.833
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -4919,38 +4919,38 @@
         "peak_mem_bytes": 96,
         "verify_us": {
           "n": 101,
-          "p50": 0.5,
-          "p95": 0.542,
-          "p99": 0.584
+          "p50": 0.583,
+          "p95": 0.625,
+          "p99": 1.584
         },
         "exec_us": {
           "n": 101,
           "p50": 0.125,
           "p95": 0.167,
-          "p99": 0.209
+          "p99": 0.25
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 0.75,
-          "p95": 0.792,
-          "p99": 0.834
+          "p50": 0.792,
+          "p95": 0.875,
+          "p99": 1.917
         }
       },
       {
         "name": "13_huge_range",
-        "cold_us": 3.875,
-        "compile_us": 0.208,
+        "cold_us": 5.167,
+        "compile_us": 0.292,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 1.042,
-          "p95": 1.291,
-          "p99": 6.0
+          "p50": 1.083,
+          "p95": 2.333,
+          "p99": 9.958
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 0.042,
+          "p50": 0.083,
           "p95": 0.125,
-          "p99": 0.208
+          "p99": 0.334
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -4966,7 +4966,7 @@
           "n": 101,
           "p50": 0.75,
           "p95": 0.792,
-          "p99": 0.875
+          "p99": 0.792
         },
         "exec_us": {
           "n": 101,
@@ -4978,24 +4978,24 @@
           "n": 101,
           "p50": 0.917,
           "p95": 1.0,
-          "p99": 1.042
+          "p99": 1.0
         }
       },
       {
         "name": "14_recursive",
-        "cold_us": 5.042,
-        "compile_us": 0.375,
+        "cold_us": 4.417,
+        "compile_us": 0.208,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 2.167,
-          "p95": 2.459,
-          "p99": 3.916
+          "p50": 2.125,
+          "p95": 2.834,
+          "p99": 4.417
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.083,
           "p95": 0.125,
-          "p99": 0.375
+          "p99": 0.208
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -5011,35 +5011,35 @@
           "n": 101,
           "p50": 0.375,
           "p95": 0.375,
-          "p99": 1.125
+          "p99": 0.417
         },
         "exec_us": {
           "n": 101,
-          "p50": 1.583,
-          "p95": 1.667,
-          "p99": 3.333
+          "p50": 1.542,
+          "p95": 1.875,
+          "p99": 1.916
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 2.042,
-          "p95": 2.167,
-          "p99": 13.0
+          "p50": 2.041,
+          "p95": 2.334,
+          "p99": 2.375
         }
       },
       {
         "name": "15_allocation",
-        "cold_us": 1.291,
+        "cold_us": 0.875,
         "compile_us": 0.125,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.334,
           "p95": 0.375,
-          "p99": 0.541
+          "p99": 0.5
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.042,
-          "p95": 0.084,
+          "p95": 0.083,
           "p99": 0.084
         },
         "failed_cold_runs": 0,
@@ -5055,7 +5055,7 @@
         "verify_us": {
           "n": 101,
           "p50": 0.167,
-          "p95": 0.209,
+          "p95": 0.208,
           "p99": 0.209
         },
         "exec_us": {
@@ -5066,14 +5066,14 @@
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 0.25,
+          "p50": 0.291,
           "p95": 0.292,
-          "p99": 0.292
+          "p99": 0.333
         }
       },
       {
         "name": "16_aggregate",
-        "cold_us": 0.833,
+        "cold_us": 0.75,
         "compile_us": 0.125,
         "cold_distribution_us": {
           "n": 101,
@@ -5084,8 +5084,8 @@
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.042,
-          "p95": 0.084,
-          "p99": 0.125
+          "p95": 0.083,
+          "p99": 0.084
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -5111,19 +5111,54 @@
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 0.333,
+          "p50": 0.334,
           "p95": 0.375,
           "p99": 0.375
         }
       },
       {
         "name": "17_read_end",
-        "cold_us": 1.417,
+        "cold_us": 4.083,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.333,
           "p95": 0.375,
+          "p99": 0.417
+        },
+        "compile_distribution_us": null,
+        "failed_cold_runs": 0,
+        "max_fuel": 100000,
+        "expected": "reject:OutOfBounds",
+        "actual": "reject:OutOfBounds",
+        "matched": true,
+        "failed_repeats": 0,
+        "warmup_matched": true,
+        "stable_resources": true,
+        "fuel_used": 0,
+        "peak_mem_bytes": 0,
+        "verify_us": {
+          "n": 101,
+          "p50": 0.292,
+          "p95": 0.334,
+          "p99": 0.375
+        },
+        "exec_us": null,
+        "elapsed_us": {
+          "n": 101,
+          "p50": 0.333,
+          "p95": 0.334,
+          "p99": 0.375
+        }
+      },
+      {
+        "name": "18_negative_write",
+        "cold_us": 0.875,
+        "compile_us": null,
+        "cold_distribution_us": {
+          "n": 101,
+          "p50": 0.375,
+          "p95": 0.417,
           "p99": 0.5
         },
         "compile_distribution_us": null,
@@ -5139,56 +5174,21 @@
         "peak_mem_bytes": 0,
         "verify_us": {
           "n": 101,
-          "p50": 0.333,
-          "p95": 0.334,
-          "p99": 0.375
+          "p50": 0.375,
+          "p95": 0.375,
+          "p99": 0.416
         },
         "exec_us": null,
         "elapsed_us": {
-          "n": 101,
-          "p50": 0.333,
-          "p95": 0.375,
-          "p99": 0.375
-        }
-      },
-      {
-        "name": "18_negative_write",
-        "cold_us": 1.166,
-        "compile_us": null,
-        "cold_distribution_us": {
-          "n": 101,
-          "p50": 0.417,
-          "p95": 0.417,
-          "p99": 0.583
-        },
-        "compile_distribution_us": null,
-        "failed_cold_runs": 0,
-        "max_fuel": 100000,
-        "expected": "reject:OutOfBounds",
-        "actual": "reject:OutOfBounds",
-        "matched": true,
-        "failed_repeats": 0,
-        "warmup_matched": true,
-        "stable_resources": true,
-        "fuel_used": 0,
-        "peak_mem_bytes": 0,
-        "verify_us": {
           "n": 101,
           "p50": 0.375,
-          "p95": 0.417,
-          "p99": 0.417
-        },
-        "exec_us": null,
-        "elapsed_us": {
-          "n": 101,
-          "p50": 0.416,
           "p95": 0.417,
           "p99": 0.417
         }
       },
       {
         "name": "19_empty_array",
-        "cold_us": 0.417,
+        "cold_us": 0.5,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
@@ -5209,27 +5209,27 @@
         "peak_mem_bytes": 0,
         "verify_us": {
           "n": 101,
-          "p50": 0.333,
+          "p50": 0.292,
           "p95": 0.334,
-          "p99": 0.334
+          "p99": 0.709
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
           "p50": 0.333,
           "p95": 0.375,
-          "p99": 0.375
+          "p99": 0.75
         }
       },
       {
         "name": "20_computed_write",
-        "cold_us": 1.209,
+        "cold_us": 1.041,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.458,
-          "p95": 0.5,
-          "p99": 0.584
+          "p95": 0.459,
+          "p99": 0.625
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -5244,27 +5244,27 @@
         "peak_mem_bytes": 0,
         "verify_us": {
           "n": 101,
-          "p50": 0.458,
-          "p95": 0.5,
-          "p99": 0.667
+          "p50": 0.417,
+          "p95": 0.459,
+          "p99": 0.459
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
           "p50": 0.458,
-          "p95": 0.5,
-          "p99": 0.667
+          "p95": 0.459,
+          "p99": 0.5
         }
       },
       {
         "name": "21_zero_div",
-        "cold_us": 1.083,
+        "cold_us": 0.958,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.375,
           "p95": 0.417,
-          "p99": 0.541
+          "p99": 0.458
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -5280,32 +5280,102 @@
         "verify_us": {
           "n": 101,
           "p50": 0.375,
-          "p95": 0.416,
-          "p99": 0.417
+          "p95": 0.417,
+          "p99": 0.459
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
           "p50": 0.375,
           "p95": 0.417,
-          "p99": 0.458
+          "p99": 0.5
         }
       },
       {
         "name": "22_zero_rem",
-        "cold_us": 0.625,
+        "cold_us": 0.5,
+        "compile_us": null,
+        "cold_distribution_us": {
+          "n": 101,
+          "p50": 0.292,
+          "p95": 0.333,
+          "p99": 0.375
+        },
+        "compile_distribution_us": null,
+        "failed_cold_runs": 0,
+        "max_fuel": 100000,
+        "expected": "reject:DivisionByZero",
+        "actual": "reject:DivisionByZero",
+        "matched": true,
+        "failed_repeats": 0,
+        "warmup_matched": true,
+        "stable_resources": true,
+        "fuel_used": 0,
+        "peak_mem_bytes": 0,
+        "verify_us": {
+          "n": 101,
+          "p50": 0.25,
+          "p95": 0.292,
+          "p99": 0.375
+        },
+        "exec_us": null,
+        "elapsed_us": {
+          "n": 101,
+          "p50": 0.291,
+          "p95": 0.292,
+          "p99": 0.375
+        }
+      },
+      {
+        "name": "23_negative_zero",
+        "cold_us": 1.542,
+        "compile_us": null,
+        "cold_distribution_us": {
+          "n": 101,
+          "p50": 0.459,
+          "p95": 0.583,
+          "p99": 1.542
+        },
+        "compile_distribution_us": null,
+        "failed_cold_runs": 0,
+        "max_fuel": 100000,
+        "expected": "reject:DivisionByZero",
+        "actual": "reject:DivisionByZero",
+        "matched": true,
+        "failed_repeats": 0,
+        "warmup_matched": true,
+        "stable_resources": true,
+        "fuel_used": 0,
+        "peak_mem_bytes": 0,
+        "verify_us": {
+          "n": 101,
+          "p50": 0.417,
+          "p95": 0.459,
+          "p99": 0.5
+        },
+        "exec_us": null,
+        "elapsed_us": {
+          "n": 101,
+          "p50": 0.458,
+          "p95": 0.5,
+          "p99": 0.5
+        }
+      },
+      {
+        "name": "24_add_overflow",
+        "cold_us": 0.709,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.292,
           "p95": 0.334,
-          "p99": 0.334
+          "p99": 0.417
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
         "max_fuel": 100000,
-        "expected": "reject:DivisionByZero",
-        "actual": "reject:DivisionByZero",
+        "expected": "reject:Overflow",
+        "actual": "reject:Overflow",
         "matched": true,
         "failed_repeats": 0,
         "warmup_matched": true,
@@ -5316,7 +5386,7 @@
           "n": 101,
           "p50": 0.291,
           "p95": 0.292,
-          "p99": 0.292
+          "p99": 0.333
         },
         "exec_us": null,
         "elapsed_us": {
@@ -5327,49 +5397,14 @@
         }
       },
       {
-        "name": "23_negative_zero",
-        "cold_us": 1.833,
-        "compile_us": null,
-        "cold_distribution_us": {
-          "n": 101,
-          "p50": 0.5,
-          "p95": 0.625,
-          "p99": 0.833
-        },
-        "compile_distribution_us": null,
-        "failed_cold_runs": 0,
-        "max_fuel": 100000,
-        "expected": "reject:DivisionByZero",
-        "actual": "reject:DivisionByZero",
-        "matched": true,
-        "failed_repeats": 0,
-        "warmup_matched": true,
-        "stable_resources": true,
-        "fuel_used": 0,
-        "peak_mem_bytes": 0,
-        "verify_us": {
-          "n": 101,
-          "p50": 0.459,
-          "p95": 0.5,
-          "p99": 0.625
-        },
-        "exec_us": null,
-        "elapsed_us": {
-          "n": 101,
-          "p50": 0.5,
-          "p95": 0.541,
-          "p99": 0.625
-        }
-      },
-      {
-        "name": "24_add_overflow",
+        "name": "25_mul_overflow",
         "cold_us": 0.666,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.333,
-          "p95": 0.334,
-          "p99": 0.417
+          "p95": 0.375,
+          "p99": 0.375
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -5384,26 +5419,26 @@
         "peak_mem_bytes": 0,
         "verify_us": {
           "n": 101,
-          "p50": 0.292,
-          "p95": 0.333,
-          "p99": 0.334
+          "p50": 0.333,
+          "p95": 0.334,
+          "p99": 0.375
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
           "p50": 0.333,
-          "p95": 0.334,
-          "p99": 0.334
+          "p95": 0.375,
+          "p99": 0.375
         }
       },
       {
-        "name": "25_mul_overflow",
-        "cold_us": 0.708,
+        "name": "26_div_overflow",
+        "cold_us": 0.833,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.375,
-          "p95": 0.416,
+          "p95": 0.417,
           "p99": 0.5
         },
         "compile_distribution_us": null,
@@ -5419,7 +5454,7 @@
         "peak_mem_bytes": 0,
         "verify_us": {
           "n": 101,
-          "p50": 0.333,
+          "p50": 0.375,
           "p95": 0.375,
           "p99": 0.375
         },
@@ -5428,53 +5463,18 @@
           "n": 101,
           "p50": 0.375,
           "p95": 0.375,
-          "p99": 0.375
-        }
-      },
-      {
-        "name": "26_div_overflow",
-        "cold_us": 0.75,
-        "compile_us": null,
-        "cold_distribution_us": {
-          "n": 101,
-          "p50": 0.416,
-          "p95": 0.417,
-          "p99": 0.542
-        },
-        "compile_distribution_us": null,
-        "failed_cold_runs": 0,
-        "max_fuel": 100000,
-        "expected": "reject:Overflow",
-        "actual": "reject:Overflow",
-        "matched": true,
-        "failed_repeats": 0,
-        "warmup_matched": true,
-        "stable_resources": true,
-        "fuel_used": 0,
-        "peak_mem_bytes": 0,
-        "verify_us": {
-          "n": 101,
-          "p50": 0.375,
-          "p95": 0.417,
-          "p99": 0.417
-        },
-        "exec_us": null,
-        "elapsed_us": {
-          "n": 101,
-          "p50": 0.416,
-          "p95": 0.417,
           "p99": 0.417
         }
       },
       {
         "name": "27_filesystem",
-        "cold_us": 0.792,
+        "cold_us": 0.875,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.375,
+          "p50": 0.333,
           "p95": 0.375,
-          "p99": 0.542
+          "p99": 0.541
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -5490,13 +5490,13 @@
         "verify_us": {
           "n": 101,
           "p50": 0.333,
-          "p95": 0.375,
-          "p99": 0.375
+          "p95": 0.334,
+          "p99": 0.334
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
-          "p50": 0.334,
+          "p50": 0.333,
           "p95": 0.375,
           "p99": 0.375
         }
@@ -5507,9 +5507,9 @@
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.334,
+          "p50": 0.333,
           "p95": 0.375,
-          "p99": 0.375
+          "p99": 0.417
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -5525,32 +5525,32 @@
         "verify_us": {
           "n": 101,
           "p50": 0.333,
-          "p95": 0.375,
-          "p99": 0.375
+          "p95": 0.334,
+          "p99": 0.416
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
-          "p50": 0.375,
+          "p50": 0.333,
           "p95": 0.375,
-          "p99": 0.375
+          "p99": 0.458
         }
       },
       {
         "name": "29_dynamic_index",
-        "cold_us": 1.667,
-        "compile_us": 0.167,
+        "cold_us": 1.708,
+        "compile_us": 0.208,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.542,
-          "p95": 0.625,
-          "p99": 0.833
+          "p95": 0.708,
+          "p99": 1.708
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.042,
           "p95": 0.084,
-          "p99": 0.084
+          "p99": 0.208
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -5564,9 +5564,9 @@
         "peak_mem_bytes": 112,
         "verify_us": {
           "n": 101,
-          "p50": 0.333,
+          "p50": 0.292,
           "p95": 0.334,
-          "p99": 0.417
+          "p99": 0.375
         },
         "exec_us": {
           "n": 101,
@@ -5576,26 +5576,26 @@
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 0.458,
+          "p50": 0.459,
           "p95": 0.5,
-          "p99": 0.625
+          "p99": 0.583
         }
       },
       {
         "name": "30_dynamic_zero",
-        "cold_us": 1.291,
-        "compile_us": 0.209,
+        "cold_us": 1.041,
+        "compile_us": 0.125,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.459,
+          "p50": 0.458,
           "p95": 0.5,
-          "p99": 0.709
+          "p99": 0.708
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.042,
           "p95": 0.084,
-          "p99": 0.167
+          "p99": 0.125
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -5611,7 +5611,7 @@
           "n": 101,
           "p50": 0.25,
           "p95": 0.25,
-          "p99": 0.292
+          "p99": 0.25
         },
         "exec_us": {
           "n": 101,
@@ -5628,13 +5628,13 @@
       },
       {
         "name": "31_cond_div_zero",
-        "cold_us": 4.708,
+        "cold_us": 5.833,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 1.5,
           "p95": 1.584,
-          "p99": 3.916
+          "p99": 3.209
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -5651,31 +5651,31 @@
           "n": 101,
           "p50": 1.459,
           "p95": 1.542,
-          "p99": 1.625
+          "p99": 1.542
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
           "p50": 1.5,
-          "p95": 1.584,
-          "p99": 1.666
+          "p95": 1.542,
+          "p99": 1.583
         }
       },
       {
         "name": "32_signed_min_div_neg1",
         "cold_us": 3.417,
-        "compile_us": 0.333,
+        "compile_us": 0.417,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 1.334,
-          "p95": 1.459,
-          "p99": 2.167
+          "p50": 1.333,
+          "p95": 3.084,
+          "p99": 13.625
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.084,
-          "p95": 0.125,
-          "p99": 0.25
+          "p95": 0.208,
+          "p99": 0.417
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -5690,37 +5690,37 @@
         "verify_us": {
           "n": 101,
           "p50": 0.958,
-          "p95": 1.0,
-          "p99": 1.084
+          "p95": 1.083,
+          "p99": 2.334
         },
         "exec_us": {
           "n": 101,
           "p50": 0.125,
           "p95": 0.167,
-          "p99": 0.167
+          "p99": 0.208
         },
         "elapsed_us": {
           "n": 101,
           "p50": 1.208,
-          "p95": 1.25,
-          "p99": 1.292
+          "p95": 1.334,
+          "p99": 2.584
         }
       },
       {
         "name": "33_loop_relational_safe",
-        "cold_us": 7.834,
-        "compile_us": 0.417,
+        "cold_us": 8.084,
+        "compile_us": 0.708,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 2.542,
-          "p95": 2.709,
-          "p99": 4.084
+          "p50": 2.541,
+          "p95": 4.542,
+          "p99": 29.416
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.125,
           "p95": 0.167,
-          "p99": 0.25
+          "p99": 0.375
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -5735,31 +5735,31 @@
         "verify_us": {
           "n": 101,
           "p50": 1.875,
-          "p95": 2.0,
-          "p99": 2.042
+          "p95": 2.084,
+          "p99": 3.541
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.333,
+          "p50": 0.25,
           "p95": 0.375,
-          "p99": 0.375
+          "p99": 0.458
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 2.333,
-          "p95": 2.458,
-          "p99": 2.541
+          "p50": 2.292,
+          "p95": 2.542,
+          "p99": 3.958
         }
       },
       {
         "name": "34_loop_off_by_one",
-        "cold_us": 3.5,
+        "cold_us": 3.917,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 1.5,
-          "p95": 1.583,
-          "p99": 2.042
+          "p50": 1.542,
+          "p95": 1.833,
+          "p99": 4.625
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -5774,33 +5774,33 @@
         "peak_mem_bytes": 0,
         "verify_us": {
           "n": 101,
-          "p50": 1.458,
-          "p95": 1.5,
-          "p99": 1.5
+          "p50": 1.5,
+          "p95": 1.625,
+          "p99": 3.208
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
-          "p50": 1.5,
-          "p95": 1.5,
-          "p99": 1.542
+          "p50": 1.542,
+          "p95": 1.667,
+          "p99": 3.208
         }
       },
       {
         "name": "35_exact_fuel_boundary",
-        "cold_us": 1.708,
-        "compile_us": 0.084,
+        "cold_us": 3.0,
+        "compile_us": 0.25,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.375,
-          "p95": 0.417,
-          "p99": 1.708
+          "p95": 0.458,
+          "p99": 3.0
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.042,
-          "p95": 0.084,
-          "p99": 0.084
+          "p95": 0.083,
+          "p99": 0.125
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -5816,36 +5816,36 @@
           "n": 101,
           "p50": 0.167,
           "p95": 0.167,
-          "p99": 0.292
+          "p99": 0.209
         },
         "exec_us": {
           "n": 101,
           "p50": 0.042,
-          "p95": 0.042,
+          "p95": 0.084,
           "p99": 0.084
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 0.291,
-          "p95": 0.292,
-          "p99": 0.417
+          "p50": 0.292,
+          "p95": 0.333,
+          "p99": 0.334
         }
       },
       {
         "name": "36_fuel_plus_one",
         "cold_us": 0.625,
-        "compile_us": 0.084,
+        "compile_us": 0.042,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.459,
+          "p50": 0.5,
           "p95": 0.625,
-          "p99": 0.667
+          "p99": 0.959
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.042,
-          "p95": 0.083,
-          "p99": 0.084
+          "p95": 0.084,
+          "p99": 0.125
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -5860,8 +5860,8 @@
         "verify_us": {
           "n": 101,
           "p50": 0.167,
-          "p95": 0.208,
-          "p99": 0.209
+          "p95": 0.167,
+          "p99": 0.167
         },
         "exec_us": {
           "n": 101,
@@ -5871,25 +5871,25 @@
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 0.417,
-          "p95": 0.459,
-          "p99": 0.542
+          "p50": 0.416,
+          "p95": 0.458,
+          "p99": 0.459
         }
       },
       {
         "name": "37_exact_mem_ceiling",
-        "cold_us": 5.458,
-        "compile_us": 0.042,
+        "cold_us": 6.083,
+        "compile_us": 0.083,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.416,
-          "p95": 0.5,
-          "p99": 3.0
+          "p95": 0.459,
+          "p99": 3.292
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.042,
-          "p95": 0.084,
+          "p95": 0.083,
           "p99": 0.084
         },
         "failed_cold_runs": 0,
@@ -5906,7 +5906,7 @@
           "n": 101,
           "p50": 0.167,
           "p95": 0.167,
-          "p99": 0.208
+          "p99": 0.167
         },
         "exec_us": {
           "n": 101,
@@ -5918,18 +5918,18 @@
           "n": 101,
           "p50": 0.25,
           "p95": 0.292,
-          "p99": 0.417
+          "p99": 0.292
         }
       },
       {
         "name": "38_mem_over_ceiling",
-        "cold_us": 0.375,
-        "compile_us": 0.084,
+        "cold_us": 0.541,
+        "compile_us": 0.042,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 0.333,
+          "p50": 0.334,
           "p95": 0.375,
-          "p99": 0.375
+          "p99": 0.458
         },
         "compile_distribution_us": {
           "n": 101,
@@ -5950,12 +5950,12 @@
         "verify_us": {
           "n": 101,
           "p50": 0.167,
-          "p95": 0.209,
-          "p99": 0.25
+          "p95": 0.167,
+          "p99": 0.208
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.041,
+          "p50": 0.0,
           "p95": 0.042,
           "p99": 0.042
         },
@@ -5963,24 +5963,24 @@
           "n": 101,
           "p50": 0.25,
           "p95": 0.292,
-          "p99": 0.375
+          "p99": 0.292
         }
       },
       {
         "name": "39_deep_branch_valid",
-        "cold_us": 6.625,
-        "compile_us": 0.375,
+        "cold_us": 8.292,
+        "compile_us": 0.458,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 2.709,
+          "p50": 2.75,
           "p95": 2.875,
-          "p99": 4.417
+          "p99": 4.667
         },
         "compile_distribution_us": {
           "n": 101,
           "p50": 0.166,
           "p95": 0.167,
-          "p99": 0.333
+          "p99": 0.334
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -5994,32 +5994,32 @@
         "peak_mem_bytes": 312,
         "verify_us": {
           "n": 101,
-          "p50": 2.209,
-          "p95": 2.25,
-          "p99": 2.333
+          "p50": 2.25,
+          "p95": 3.125,
+          "p99": 7.5
         },
         "exec_us": {
           "n": 101,
-          "p50": 0.166,
-          "p95": 0.208,
-          "p99": 0.209
+          "p50": 0.125,
+          "p95": 0.25,
+          "p99": 0.583
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 2.5,
-          "p95": 2.583,
-          "p99": 2.666
+          "p50": 2.542,
+          "p95": 4.042,
+          "p99": 8.25
         }
       },
       {
         "name": "40_computed_array_oob",
-        "cold_us": 1.5,
+        "cold_us": 1.917,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.667,
           "p95": 0.708,
-          "p99": 1.041
+          "p99": 1.208
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -6041,20 +6041,20 @@
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
-          "p50": 0.667,
+          "p50": 0.666,
           "p95": 0.667,
-          "p99": 0.667
+          "p99": 0.708
         }
       },
       {
         "name": "41_dead_code_cap_policy",
-        "cold_us": 1.125,
+        "cold_us": 1.666,
         "compile_us": null,
         "cold_distribution_us": {
           "n": 101,
           "p50": 0.458,
           "p95": 0.5,
-          "p99": 0.75
+          "p99": 0.709
         },
         "compile_distribution_us": null,
         "failed_cold_runs": 0,
@@ -6069,33 +6069,33 @@
         "peak_mem_bytes": 0,
         "verify_us": {
           "n": 101,
-          "p50": 0.458,
+          "p50": 0.417,
           "p95": 0.459,
-          "p99": 0.542
+          "p99": 0.5
         },
         "exec_us": null,
         "elapsed_us": {
           "n": 101,
           "p50": 0.458,
-          "p95": 0.5,
-          "p99": 0.583
+          "p95": 0.459,
+          "p99": 0.542
         }
       },
       {
         "name": "42_nested_expr_stress",
-        "cold_us": 4.334,
-        "compile_us": 0.625,
+        "cold_us": 7.958,
+        "compile_us": 0.708,
         "cold_distribution_us": {
           "n": 101,
-          "p50": 2.542,
-          "p95": 3.667,
-          "p99": 4.334
+          "p50": 2.416,
+          "p95": 2.583,
+          "p99": 7.958
         },
         "compile_distribution_us": {
           "n": 101,
-          "p50": 0.167,
-          "p95": 0.375,
-          "p99": 1.459
+          "p50": 0.166,
+          "p95": 0.167,
+          "p99": 0.25
         },
         "failed_cold_runs": 0,
         "max_fuel": 100000,
@@ -6109,267 +6109,267 @@
         "peak_mem_bytes": 568,
         "verify_us": {
           "n": 101,
-          "p50": 2.0,
-          "p95": 2.125,
-          "p99": 2.167
+          "p50": 1.917,
+          "p95": 2.0,
+          "p99": 2.0
         },
         "exec_us": {
           "n": 101,
           "p50": 0.208,
-          "p95": 0.209,
-          "p99": 0.209
+          "p95": 0.25,
+          "p99": 0.25
         },
         "elapsed_us": {
           "n": 101,
-          "p50": 2.292,
-          "p95": 2.417,
-          "p99": 2.5
+          "p50": 2.25,
+          "p95": 2.292,
+          "p99": 2.375
         }
       }
     ],
     "cli_samples": [
       {
-        "elapsed_us": 14.334,
-        "verify_us": 11.917,
-        "compile_us": 0.75,
-        "exec_us": 1.25,
+        "elapsed_us": 17.625,
+        "verify_us": 14.666,
+        "compile_us": 0.792,
+        "exec_us": 1.792,
         "name": "01_fibonacci",
-        "wall_us": 3495.75
+        "wall_us": 3416.792
       },
       {
-        "elapsed_us": 19.0,
-        "verify_us": 16.209,
-        "compile_us": 0.792,
-        "exec_us": 1.5,
+        "elapsed_us": 18.75,
+        "verify_us": 16.084,
+        "compile_us": 0.75,
+        "exec_us": 1.458,
         "name": "02_matrix_dot",
-        "wall_us": 3101.542
+        "wall_us": 2858.625
       },
       {
-        "elapsed_us": 25.958,
-        "verify_us": 22.667,
-        "compile_us": 0.875,
-        "exec_us": 1.917,
+        "elapsed_us": 23.834,
+        "verify_us": 20.709,
+        "compile_us": 1.083,
+        "exec_us": 1.667,
         "name": "03_binary_search",
-        "wall_us": 3902.166
+        "wall_us": 3046.125
       },
       {
-        "elapsed_us": 12.208,
-        "verify_us": 9.583,
-        "compile_us": 0.875,
-        "exec_us": 1.125,
+        "elapsed_us": 13.917,
+        "verify_us": 11.542,
+        "compile_us": 0.792,
+        "exec_us": 1.166,
         "name": "04_variance",
-        "wall_us": 3942.0
+        "wall_us": 2841.0
       },
       {
-        "elapsed_us": 14.625,
-        "verify_us": 12.25,
-        "compile_us": 0.708,
-        "exec_us": 1.208,
+        "elapsed_us": 10.375,
+        "verify_us": 8.792,
+        "compile_us": 0.458,
+        "exec_us": 0.833,
         "name": "05_gcd",
-        "wall_us": 3781.667
+        "wall_us": 2564.25
       },
       {
-        "elapsed_us": 13.792,
-        "verify_us": 10.625,
-        "compile_us": 0.792,
-        "exec_us": 1.875,
+        "elapsed_us": 11.792,
+        "verify_us": 8.959,
+        "compile_us": 0.709,
+        "exec_us": 1.708,
         "name": "06_factorial",
-        "wall_us": 3632.875
+        "wall_us": 2386.667
       },
       {
-        "elapsed_us": 8.333,
-        "verify_us": 6.666,
-        "compile_us": 0.583,
-        "exec_us": 0.75,
-        "name": "07_sine",
-        "wall_us": 3863.917
-      },
-      {
-        "elapsed_us": 20.708,
-        "verify_us": 15.125,
-        "compile_us": 0.959,
-        "exec_us": 4.125,
-        "name": "08_prime",
-        "wall_us": 4125.584
-      },
-      {
-        "elapsed_us": 13.083,
+        "elapsed_us": 11.459,
         "verify_us": 9.167,
-        "compile_us": 0.792,
-        "exec_us": 2.75,
+        "compile_us": 0.625,
+        "exec_us": 1.167,
+        "name": "07_sine",
+        "wall_us": 3187.875
+      },
+      {
+        "elapsed_us": 25.458,
+        "verify_us": 19.333,
+        "compile_us": 1.292,
+        "exec_us": 4.416,
+        "name": "08_prime",
+        "wall_us": 3668.25
+      },
+      {
+        "elapsed_us": 14.542,
+        "verify_us": 11.0,
+        "compile_us": 0.583,
+        "exec_us": 2.625,
         "name": "09_triangular",
-        "wall_us": 3361.416
+        "wall_us": 4441.875
       },
       {
-        "elapsed_us": 15.959,
-        "verify_us": 13.459,
-        "compile_us": 0.667,
-        "exec_us": 1.459,
+        "elapsed_us": 16.5,
+        "verify_us": 13.75,
+        "compile_us": 0.666,
+        "exec_us": 1.667,
         "name": "10_nested",
-        "wall_us": 3095.25
+        "wall_us": 3456.625
       },
       {
-        "elapsed_us": 10.625,
-        "verify_us": 6.25,
-        "compile_us": 0.541,
-        "exec_us": 3.541,
+        "elapsed_us": 11.708,
+        "verify_us": 7.416,
+        "compile_us": 0.417,
+        "exec_us": 3.542,
         "name": "11_spin",
-        "wall_us": 3473.5
+        "wall_us": 3539.917
       },
       {
-        "elapsed_us": 11.75,
-        "verify_us": 7.125,
-        "compile_us": 0.708,
-        "exec_us": 3.584,
+        "elapsed_us": 14.209,
+        "verify_us": 9.917,
+        "compile_us": 0.583,
+        "exec_us": 3.333,
         "name": "12_stalled",
-        "wall_us": 3298.875
+        "wall_us": 3551.792
       },
       {
-        "elapsed_us": 11.958,
-        "verify_us": 7.917,
-        "compile_us": 0.542,
-        "exec_us": 3.167,
+        "elapsed_us": 15.584,
+        "verify_us": 10.75,
+        "compile_us": 0.75,
+        "exec_us": 3.584,
         "name": "13_huge_range",
-        "wall_us": 3139.333
+        "wall_us": 3449.375
       },
       {
-        "elapsed_us": 14.291,
-        "verify_us": 5.166,
-        "compile_us": 0.542,
-        "exec_us": 8.167,
+        "elapsed_us": 14.333,
+        "verify_us": 6.375,
+        "compile_us": 0.666,
+        "exec_us": 6.958,
         "name": "14_recursive",
-        "wall_us": 3288.875
+        "wall_us": 3087.208
+      },
+      {
+        "elapsed_us": 7.292,
+        "verify_us": 6.25,
+        "compile_us": 0.542,
+        "exec_us": 0.208,
+        "name": "15_allocation",
+        "wall_us": 2742.583
       },
       {
         "elapsed_us": 5.083,
-        "verify_us": 4.208,
-        "compile_us": 0.5,
-        "exec_us": 0.125,
-        "name": "15_allocation",
-        "wall_us": 3227.25
-      },
-      {
-        "elapsed_us": 4.916,
-        "verify_us": 4.083,
-        "compile_us": 0.458,
-        "exec_us": 0.125,
+        "verify_us": 4.458,
+        "compile_us": 0.334,
+        "exec_us": 0.042,
         "name": "16_aggregate",
-        "wall_us": 3240.292
+        "wall_us": 2498.667
       },
       {
-        "elapsed_us": 9.75,
-        "verify_us": 5.208,
-        "compile_us": 0.75,
-        "exec_us": 3.333,
+        "elapsed_us": 8.667,
+        "verify_us": 5.333,
+        "compile_us": 0.583,
+        "exec_us": 2.5,
         "name": "29_dynamic_index",
-        "wall_us": 3132.083
+        "wall_us": 2284.0
       },
       {
-        "elapsed_us": 8.833,
-        "verify_us": 4.75,
-        "compile_us": 0.5,
-        "exec_us": 3.333,
+        "elapsed_us": 7.208,
+        "verify_us": 4.25,
+        "compile_us": 0.459,
+        "exec_us": 2.125,
         "name": "30_dynamic_zero",
-        "wall_us": 2937.583
+        "wall_us": 2396.209
       },
       {
-        "elapsed_us": 13.5,
-        "verify_us": 10.166,
-        "compile_us": 0.917,
+        "elapsed_us": 13.75,
+        "verify_us": 10.417,
+        "compile_us": 0.833,
         "exec_us": 1.958,
         "name": "32_signed_min_div_neg1",
-        "wall_us": 2893.583
+        "wall_us": 2984.917
       },
       {
-        "elapsed_us": 16.208,
-        "verify_us": 13.333,
+        "elapsed_us": 16.25,
+        "verify_us": 13.5,
         "compile_us": 0.875,
-        "exec_us": 1.459,
+        "exec_us": 1.334,
         "name": "33_loop_relational_safe",
-        "wall_us": 3378.5
+        "wall_us": 2849.125
       },
       {
-        "elapsed_us": 8.916,
-        "verify_us": 3.875,
-        "compile_us": 0.542,
-        "exec_us": 4.167,
+        "elapsed_us": 12.542,
+        "verify_us": 5.25,
+        "compile_us": 0.458,
+        "exec_us": 6.583,
         "name": "35_exact_fuel_boundary",
-        "wall_us": 3038.333
+        "wall_us": 2654.709
       },
       {
-        "elapsed_us": 10.25,
-        "verify_us": 3.708,
-        "compile_us": 0.375,
-        "exec_us": 5.875,
+        "elapsed_us": 12.25,
+        "verify_us": 5.042,
+        "compile_us": 0.541,
+        "exec_us": 6.375,
         "name": "36_fuel_plus_one",
-        "wall_us": 3167.042
+        "wall_us": 2900.834
       },
       {
-        "elapsed_us": 8.458,
-        "verify_us": 4.208,
-        "compile_us": 0.416,
-        "exec_us": 3.5,
+        "elapsed_us": 8.875,
+        "verify_us": 5.0,
+        "compile_us": 0.375,
+        "exec_us": 3.084,
         "name": "37_exact_mem_ceiling",
-        "wall_us": 3272.917
+        "wall_us": 2877.709
       },
       {
-        "elapsed_us": 4.916,
-        "verify_us": 4.041,
-        "compile_us": 0.417,
-        "exec_us": 0.25,
+        "elapsed_us": 5.875,
+        "verify_us": 4.917,
+        "compile_us": 0.583,
+        "exec_us": 0.208,
         "name": "38_mem_over_ceiling",
-        "wall_us": 3178.792
+        "wall_us": 3016.958
       },
       {
-        "elapsed_us": 17.833,
-        "verify_us": 14.708,
-        "compile_us": 1.208,
-        "exec_us": 1.333,
+        "elapsed_us": 15.083,
+        "verify_us": 12.5,
+        "compile_us": 0.834,
+        "exec_us": 1.292,
         "name": "39_deep_branch_valid",
-        "wall_us": 3435.0
+        "wall_us": 3040.333
       },
       {
-        "elapsed_us": 9.625,
-        "verify_us": 6.667,
-        "compile_us": 0.917,
-        "exec_us": 1.583,
+        "elapsed_us": 14.083,
+        "verify_us": 10.791,
+        "compile_us": 0.792,
+        "exec_us": 1.958,
         "name": "42_nested_expr_stress",
-        "wall_us": 2810.667
+        "wall_us": 3448.417
       }
     ],
     "cli_first_us": {
       "n": 26,
-      "p50": 11.958,
-      "p95": 20.708,
-      "p99": 25.958
+      "p50": 13.75,
+      "p95": 23.834,
+      "p99": 25.458
     },
     "cli_compile_us": {
       "n": 26,
-      "p50": 0.708,
-      "p95": 0.959,
-      "p99": 1.208
+      "p50": 0.625,
+      "p95": 1.083,
+      "p99": 1.292
     },
     "cli_verify_us": {
       "n": 26,
-      "p50": 7.125,
-      "p95": 16.209,
-      "p99": 22.667
+      "p50": 9.167,
+      "p95": 19.333,
+      "p99": 20.709
     },
     "cli_exec_us": {
       "n": 26,
-      "p50": 1.875,
-      "p95": 5.875,
-      "p99": 8.167
+      "p50": 1.792,
+      "p95": 6.583,
+      "p99": 6.958
     },
     "cli_wall_us": {
       "n": 26,
-      "p50": 3272.917,
-      "p95": 3942.0,
-      "p99": 4125.584
+      "p50": 2984.917,
+      "p95": 3668.25,
+      "p99": 4441.875
     }
   },
   "sha256": {
-    "neurovm": "45c0dd43036eeed45f6b85c8cb35cb2221c20648c4755fab8a2d9db371f65a9f",
-    "interpreter/neurovm": "f0412570c19c0ce24161c42234f94c6e0a0e5fadf02f3435fdac02b508dc178c"
+    "neurovm": "de50e5d77e4c8b08c9d394f81e4ec45d6dbf46f6f2a88fc079b90c9978ac358f",
+    "interpreter/neurovm": "15b5238140f354961e80762c1989c5955d2dfbd670f0086ddce818d5b4b871ed"
   }
 }
