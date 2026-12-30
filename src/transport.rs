@@ -35,18 +35,26 @@ impl Read for BurstReader {
             other => return other,
         }
         let started = Instant::now();
-        // A fixed number of PAUSE/YIELD instructions can cost very different
-        // amounts under virtualization. Use elapsed time plus an attempt cap.
+        // On Intel, avoid consulting the host clock inside every PAUSE
+        // sequence. Check the deadline after each unsuccessful read.
+        #[cfg(not(target_arch = "x86_64"))]
         let mut gap_ns = 150;
         for _ in 0..192 {
-            let last = Instant::now();
-            for _ in 0..16 {
+            #[cfg(target_arch = "x86_64")]
+            for _ in 0..4 {
                 std::hint::spin_loop();
-                if last.elapsed().as_nanos() >= gap_ns {
-                    break;
-                }
             }
-            gap_ns = (gap_ns + 100).min(900);
+            #[cfg(not(target_arch = "x86_64"))]
+            {
+                let last = Instant::now();
+                for _ in 0..16 {
+                    std::hint::spin_loop();
+                    if last.elapsed().as_nanos() >= gap_ns {
+                        break;
+                    }
+                }
+                gap_ns = (gap_ns + 100).min(900);
+            }
             match self.stream.read(buf) {
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
                 other => return other,
