@@ -3,8 +3,17 @@ use crate::{
     cli::receipt,
     json::{self, Json, quote},
 };
-use neurovm::{Policy, evaluate};
+use neurovm::{Policy, evaluate_cancellable};
 use std::io::{self, BufRead, Read, Write};
+use std::{
+    collections::BTreeMap,
+    sync::{
+        Arc, Weak,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, SyncSender},
+    },
+    thread,
+};
 const LIMIT: u64 = 262144;
 const TOOLS: &str = r#"{"tools":[{"name":"neurovm_verify_only","description":"Type-check and analyze NeuroVM source. Dynamic guards may still be needed.","inputSchema":{"type":"object","properties":{"source":{"type":"string","maxLength":65536},"strict_bounded_loops":{"type":"boolean"}},"required":["source"],"additionalProperties":false}},{"name":"neurovm_verify_and_run","description":"Verify and execute NeuroVM source within fixed host limits.","inputSchema":{"type":"object","properties":{"source":{"type":"string","maxLength":65536},"strict_bounded_loops":{"type":"boolean"}},"required":["source"],"additionalProperties":false}}]}"#;
 fn error(id: &str, code: i32, msg: &str) -> String {
@@ -13,7 +22,7 @@ fn error(id: &str, code: i32, msg: &str) -> String {
         quote(msg)
     )
 }
-fn tool(params: &Json) -> Option<String> {
+fn tool(params: &Json, cancel: &AtomicBool) -> Option<String> {
     let execute = match params.string("name")? {
         "neurovm_verify_only" => false,
         "neurovm_verify_and_run" => true,
@@ -23,7 +32,7 @@ fn tool(params: &Json) -> Option<String> {
     let Json::Obj(map) = args else { return None };
     if map
         .keys()
-        .any(|k| !matches!(k.as_str(), "source" | "strict_bounded_loops"))
+        .any(|k| !matches!(k.as_ref(), "source" | "strict_bounded_loops"))
     {
         return None;
     }
@@ -36,14 +45,14 @@ fn tool(params: &Json) -> Option<String> {
     if source.len() > neurovm::frontend::SOURCE_LIMIT {
         return None;
     }
-    let r = evaluate(
+    let r = evaluate_cancellable(
         source,
         &Policy {
             strict,
             ..Policy::default()
         },
         execute,
-        false,
+        cancel,
     );
     let text = quote(&receipt(&r));
     Some(format!(
@@ -59,7 +68,11 @@ enum Session {
     Ready,
 }
 impl Session {
+    #[cfg(test)]
     fn handle(&mut self, s: &str) -> Option<String> {
+        self.dispatch(s, &AtomicBool::new(false))
+    }
+    fn dispatch(&mut self, s: &str, cancel: &AtomicBool) -> Option<String> {
         let Some(q) = json::parse(s) else {
             return Some(error("null", -32700, "Parse error"));
         };
@@ -84,7 +97,7 @@ impl Session {
                 return None;
             }
             Some(Json::Str(x)) => quote(x),
-            Some(Json::Num(n)) if n.parse::<i64>().is_ok() => n.clone(),
+            Some(Json::Num(n)) if n.parse::<i64>().is_ok() => (*n).to_owned(),
             _ => return invalid(),
         };
         let bad = || Some(error(&id, -32602, "Invalid params"));
@@ -124,7 +137,7 @@ impl Session {
                 return Some(error(&id, -32002, "Not initialized"));
             }
             "tools/list" => TOOLS.into(),
-            "tools/call" => match params.and_then(tool) {
+            "tools/call" => match params.and_then(|p| tool(p, cancel)) {
                 Some(v) => v,
                 None => return bad(),
             },
@@ -135,38 +148,138 @@ impl Session {
         ))
     }
 }
-fn process(mut input: impl BufRead, mut out: impl Write) -> io::Result<()> {
-    let mut session = Session::New;
+
+enum Input {
+    Frame(String, Arc<AtomicBool>),
+    Error(String),
+}
+
+fn rpc_id(value: &Json) -> Option<String> {
+    match value {
+        Json::Str(s) => Some(quote(s)),
+        Json::Num(n) => n.parse::<i64>().ok().map(|id| id.to_string()),
+        _ => None,
+    }
+}
+
+// Only the reader owns the index. Weak entries cannot keep completed
+// requests alive. Bound memory and preserve ordering with a small FIFO.
+fn read_frames(mut input: impl BufRead, tx: SyncSender<io::Result<Input>>) -> io::Result<()> {
+    let mut pending = BTreeMap::<String, Weak<AtomicBool>>::new();
     let mut buf = Vec::new();
     loop {
         buf.clear();
         let n = input.by_ref().take(LIMIT + 1).read_until(b'\n', &mut buf)?;
         if n == 0 {
-            break;
+            return Ok(());
         }
-        let response = if n as u64 > LIMIT {
+        let message = if n as u64 > LIMIT {
             if !buf.ends_with(b"\n") {
                 input.skip_until(b'\n')?;
             }
-            Some(error("null", -32600, "Message too large"))
-        } else if let Ok(s) = std::str::from_utf8(&buf) {
-            session.handle(s)
+            Input::Error(error("null", -32600, "Message too large"))
+        } else if let Ok(line) = std::str::from_utf8(&buf) {
+            let flag = Arc::new(AtomicBool::new(false));
+            if let Some(q) = json::parse(line)
+                && q.string("jsonrpc") == Some("2.0")
+                && q.get("result").is_none()
+                && q.get("error").is_none()
+            {
+                if q.string("method") == Some("notifications/cancelled") && q.get("id").is_none() {
+                    if let Some(params) = q.get("params")
+                        && matches!(params.get("reason"), None | Some(Json::Str(_)))
+                        && let Some(id) = params.get("requestId").and_then(rpc_id)
+                        && let Some(token) = pending.get(&id).and_then(Weak::upgrade)
+                    {
+                        token.store(true, Ordering::Release);
+                    }
+                    continue;
+                }
+                if q.string("method") == Some("tools/call")
+                    && let Some(id) = q.get("id").and_then(rpc_id)
+                {
+                    pending.retain(|_, v| v.strong_count() != 0);
+                    pending.insert(id, Arc::downgrade(&flag));
+                }
+            }
+            Input::Frame(line.to_owned(), flag)
         } else {
-            Some(error("null", -32700, "Parse error"))
+            Input::Error(error("null", -32700, "Parse error"))
+        };
+        if tx.send(Ok(message)).is_err() {
+            return Ok(());
+        }
+    }
+}
+fn respond(rx: Receiver<io::Result<Input>>, mut out: impl Write) -> io::Result<()> {
+    let mut session = Session::New;
+    for request in rx {
+        let response = match request? {
+            Input::Error(line) => Some(line),
+            Input::Frame(line, token) => {
+                if token.load(Ordering::Acquire) {
+                    continue;
+                }
+                let reply = session.dispatch(&line, &token);
+                if token.load(Ordering::Acquire) {
+                    continue;
+                }
+                reply
+            }
         };
         if let Some(line) = response {
             writeln!(out, "{line}")?;
-            out.flush()?
+            out.flush()?;
         }
     }
     Ok(())
 }
 pub fn serve() -> io::Result<()> {
-    process(io::stdin().lock(), io::stdout().lock())
+    let (tx, rx) = mpsc::sync_channel(8);
+    let reader = thread::Builder::new()
+        .name("mcp-reader".into())
+        .spawn(move || {
+            if let Err(e) = read_frames(io::stdin().lock(), tx.clone()) {
+                let _ = tx.send(Err(e));
+            }
+        })?;
+    respond(rx, io::stdout().lock())?;
+    reader
+        .join()
+        .map_err(|_| io::Error::other("MCP reader failed"))
+}
+#[cfg(test)]
+fn process(input: impl BufRead + Send, out: impl Write) -> io::Result<()> {
+    thread::scope(|scope| {
+        let (tx, rx) = mpsc::sync_channel(8);
+        let reader = scope.spawn(move || read_frames(input, tx));
+        respond(rx, out)?;
+        reader
+            .join()
+            .map_err(|_| io::Error::other("MCP reader failed"))?
+    })
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cancel_matching_id_only() -> io::Result<()> {
+        let source = r#"{"jsonrpc":"2.0","method":"tools/call","id":"7"}
+{"jsonrpc":"2.0","method":"tools/call","id":7}
+{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"7"}}
+{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7,"reason":false}}
+{"jsonrpc":"2.0","method":"ping","id":9}
+"#;
+        let (tx, rx) = mpsc::sync_channel(8);
+        read_frames(source.as_bytes(), tx)?;
+        let mut out = Vec::new();
+        respond(rx, &mut out)?;
+        let text = String::from_utf8_lossy(&out);
+        assert_eq!(text.lines().count(), 2);
+        assert!(text.contains("\"id\":7,") && text.contains("\"id\":9,"));
+        Ok(())
+    }
+
     #[test]
     fn conversation() -> io::Result<()> {
         let input = r#"{"jsonrpc":"2.0","id":"a","method":"initialize","params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"test","version":"1"},"capabilities":{}}}

@@ -164,12 +164,22 @@ impl Executable {
         Ok(())
     }
     pub(crate) fn run(&mut self, p: &Policy, s: &mut Stats, trace: bool) -> Result<Value> {
+        self.run_checked(p, s, trace, || Ok(()))
+    }
+    pub(crate) fn run_checked(
+        &mut self,
+        p: &Policy,
+        s: &mut Stats,
+        trace: bool,
+        mut check: impl FnMut() -> Result<()>,
+    ) -> Result<Value> {
         let mut stack = Vec::new();
         let mut used = 0;
         let mut line = 1;
         let mut frame = Frame::new(self, 0, 0, p, used, line, s)?;
         let mut cycle: Option<(usize, u64, Vec<u64>)> = None;
         loop {
+            check()?;
             let f = &self.chunks[frame.id];
             let bytes = frame.bytes(self);
             s.peak_mem_bytes = s.peak_mem_bytes.max(used + bytes);
@@ -468,5 +478,29 @@ mod tests {
                 Some(reason)
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod interrupt_tests {
+    use super::*;
+    #[test]
+    fn cancellation_stops_an_active_loop() -> Result<()> {
+        let ir = crate::frontend::parse("let i=0;while true{i=i+1;}return i;")?;
+        let policy = Policy::default();
+        crate::verifier::verify(&ir, &policy, &mut None)?;
+        let mut count = 0;
+        let mut stats = Stats::default();
+        let result = Executable::lower(&ir).run_checked(&policy, &mut stats, false, || {
+            count += 1;
+            if count == 51 {
+                Err(Error::new(0, "Cancelled", "host"))
+            } else {
+                Ok(())
+            }
+        });
+        assert_eq!(result.err().map(|e| e.reason), Some("Cancelled"));
+        assert_eq!(stats.fuel_used, 50);
+        Ok(())
     }
 }

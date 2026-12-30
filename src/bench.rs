@@ -238,7 +238,7 @@ fn benchmark(backend: Backend) -> (String, usize) {
     let workloads = compute(backend, &mut wrong);
     let summary = format!(
         r#"{{
-  "schema_version":4, "version":"{}", "jit_feature":{}, "backend":"{}", "os":"{}", "arch":"{}", "debug_assertions":{},
+  "schema_version":4, "version":"{}", "source_commit":{}, "jit_feature":{}, "backend":"{}", "os":"{}", "arch":"{}", "debug_assertions":{},
   "cases":{}, "warmups_per_case":1, "cold_runs_per_case":{REPEATS}, "repeats_per_case":{REPEATS},
   "max_fuel":{}, "max_bytes":{}, "max_depth":{}, "strict_bounded_loops":false,
   "TP":{tp}, "FP":{fp}, "TN":{tn}, "FN":{missed}, "blocked_pct":{rate:.2},
@@ -251,6 +251,7 @@ fn benchmark(backend: Backend) -> (String, usize) {
   ]
 }}"#,
         env!("CARGO_PKG_VERSION"),
+        option_env!("GITHUB_SHA").map_or_else(|| "null".into(), quote),
         cfg!(feature = "jit"),
         backend.name(),
         consts::OS,
@@ -328,7 +329,7 @@ fn compare(left: &str, right: &str) -> io::Result<(String, usize)> {
             r("p99")
         )
     }
-    fn rows(v: &Json) -> Option<&[Json]> {
+    fn rows<'a, 's>(v: &'a Json<'s>) -> Option<&'a [Json<'s>]> {
         if let Json::Array { _items } = v.get("payloads")? {
             Some(_items)
         } else {

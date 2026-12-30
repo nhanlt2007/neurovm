@@ -1,5 +1,5 @@
 //! Bounded JSON decoder. Retain exact number spellings to round-trip RPC IDs.
-use std::{collections::BTreeMap, fmt::Write};
+use std::{borrow::Cow, collections::BTreeMap, fmt::Write};
 pub fn quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
@@ -20,15 +20,15 @@ pub fn quote(s: &str) -> String {
     out
 }
 #[derive(Debug)]
-pub enum Json {
-    Obj(BTreeMap<String, Json>),
-    Str(String),
-    Num(String),
+pub enum Json<'a> {
+    Obj(BTreeMap<Cow<'a, str>, Json<'a>>),
+    Str(Cow<'a, str>),
+    Num(&'a str),
     Bool(bool),
-    Array { _items: Vec<Json> },
+    Array { _items: Vec<Json<'a>> },
     Null,
 }
-impl Json {
+impl<'a> Json<'a> {
     pub fn get(&self, key: &str) -> Option<&Self> {
         if let Self::Obj(m) = self {
             m.get(key)
@@ -48,7 +48,7 @@ struct Parser<'a> {
     rest: &'a str,
     remaining: usize,
 }
-pub fn parse(input: &str) -> Option<Json> {
+pub fn parse(input: &str) -> Option<Json<'_>> {
     let mut p = Parser {
         rest: input,
         remaining: 16_384,
@@ -57,7 +57,7 @@ pub fn parse(input: &str) -> Option<Json> {
     p.ws();
     p.rest.is_empty().then_some(value)
 }
-impl Parser<'_> {
+impl<'a> Parser<'a> {
     fn ws(&mut self) {
         self.rest = self.rest.trim_start_matches([' ', '\r', '\t', '\n'])
     }
@@ -82,7 +82,7 @@ impl Parser<'_> {
         self.rest = &self.rest[4..];
         u32::from_str_radix(s, 16).ok()
     }
-    fn string(&mut self) -> Option<String> {
+    fn string(&mut self) -> Option<Cow<'a, str>> {
         if !self.take("\"") {
             return None;
         }
@@ -94,12 +94,12 @@ impl Parser<'_> {
         let (span, tail) = self.rest.split_at(end);
         self.rest = tail;
         if self.take("\"") {
-            return Some(span.to_owned());
+            return Some(Cow::Borrowed(span));
         }
         let mut s = span.to_owned();
         loop {
             let c = match self.next()? {
-                '"' => return Some(s),
+                '"' => return Some(Cow::Owned(s)),
                 '\\' => match self.next()? {
                     c @ ('"' | '/' | '\\') => c,
                     'b' => '\x08',
@@ -134,7 +134,7 @@ impl Parser<'_> {
         self.rest = self.rest.trim_start_matches(|c: char| c.is_ascii_digit());
         (self.rest.len() < before).then_some(())
     }
-    fn value(&mut self, depth: usize) -> Option<Json> {
+    fn value(&mut self, depth: usize) -> Option<Json<'a>> {
         self.remaining = self.remaining.checked_sub(1)?;
         if depth > 32 {
             return None;
@@ -203,13 +203,29 @@ impl Parser<'_> {
                 }
                 self.digits()?
             }
-            Some(Json::Num(orig[..orig.len() - self.rest.len()].into()))
+            Some(Json::Num(&orig[..orig.len() - self.rest.len()]))
         }
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn borrow_unescaped_fields() {
+        let text = r#"{"key":"é","other":"a\nb","num":-10.05e+2}"#;
+        let v = parse(text);
+        assert!(matches!(
+            v.as_ref().and_then(|v| v.get("key")),
+            Some(Json::Str(Cow::Borrowed("é")))
+        ));
+        assert!(
+            matches!(v.as_ref().and_then(|v| v.get("other")),Some(Json::Str(Cow::Owned(s))) if s=="a\nb")
+        );
+        assert!(matches!(
+            v.as_ref().and_then(|v| v.get("num")),
+            Some(Json::Num("-10.05e+2"))
+        ));
+    }
     #[test]
     fn syntax() {
         for s in [

@@ -7,7 +7,10 @@ mod jit;
 #[cfg(unix)]
 pub mod transport;
 pub mod vm;
-use std::fmt;
+use std::{
+    fmt,
+    sync::atomic::{AtomicBool, Ordering},
+};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error {
     pub line: usize,
@@ -121,7 +124,7 @@ impl Engine {
         Ok(code)
     }
     pub fn evaluate(&mut self, src: &str, p: &Policy, execute: bool, inspect: bool) -> Report {
-        self.evaluate_inner(src, p, execute, inspect, None)
+        self.evaluate_inner(src, p, execute, inspect, None, None)
     }
     fn evaluate_inner(
         &mut self,
@@ -130,12 +133,22 @@ impl Engine {
         execute: bool,
         inspect: bool,
         spare: Option<&mut Vec<u64>>,
+        cancel: Option<&AtomicBool>,
     ) -> Report {
         let start = Instant::now();
         let mut trace = inspect.then(String::new);
         let mut stats = vm::Stats::default();
-        let checked = frontend::parse(src).and_then(|ir| {
+        let check = || {
+            if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+                Err(Error::new(0, "Cancelled", "request cancelled by host"))
+            } else {
+                Ok(())
+            }
+        };
+        let checked = check().and_then(|()| frontend::parse(src)).and_then(|ir| {
+            check()?;
             verifier::verify(&ir, p, &mut trace)?;
+            check()?;
             Ok(ir)
         });
         let verify_us = start.elapsed().as_secs_f64() * 1e6;
@@ -161,7 +174,11 @@ impl Engine {
                 code.set_scratch(std::mem::take(spare));
             }
             let now = Instant::now();
-            let result = code.run(p, &mut stats, inspect);
+            let result = if cancel.is_some() {
+                code.run_checked(p, &mut stats, inspect, check)
+            } else {
+                code.run(p, &mut stats, inspect)
+            };
             exec_us = Some(now.elapsed().as_secs_f64() * 1e6);
             result.map(Some)
         });
@@ -179,6 +196,12 @@ impl Engine {
 }
 pub fn evaluate(src: &str, p: &Policy, execute: bool, inspect: bool) -> Report {
     Engine::new(Backend::Interpreter).evaluate(src, p, execute, inspect)
+}
+
+/// Interruptible interpreter for host-controlled requests. Checks between
+/// compiler phases and at interpreter dispatch. Fuel accounting is unchanged.
+pub fn evaluate_cancellable(src: &str, p: &Policy, execute: bool, cancel: &AtomicBool) -> Report {
+    Engine::new(Backend::Interpreter).evaluate_inner(src, p, execute, false, None, Some(cancel))
 }
 
 /// A bounded, single-tenant code cache. Reuse executable images only,
@@ -212,7 +235,8 @@ impl Resident {
             .iter_mut()
             .find(|e| matches!(&e.cached,Some((key,false,_)) if key == source));
         let engine = hit.unwrap_or(&mut fresh);
-        let report = engine.evaluate_inner(source, policy, true, false, Some(&mut self.scratch));
+        let report =
+            engine.evaluate_inner(source, policy, true, false, Some(&mut self.scratch), None);
         if let Some((_, _, code)) = &mut engine.cached {
             let words = code.take_scratch();
             // All entries share at most one reusable main frame.

@@ -81,12 +81,21 @@ fn measure(
             packet.extend_from_slice(source.as_bytes());
             stdin.write_all(&packet)?;
             stdin.flush()?;
-            line.clear();
-            (&mut reader).take(65537).read_line(&mut line)?;
-            if !line.ends_with('\n') || line.len() > 65536 {
+            // Decode a complete buffered receipt in place. A split line uses
+            // the same bounded fallback as a long diagnostic.
+            let pending = reader.fill_buf()?;
+            let count = pending.iter().position(|b| *b == b'\n').map(|n| n + 1);
+            let raw = if let Some(n) = count {
+                std::str::from_utf8(&pending[..n])?
+            } else {
+                line.clear();
+                (&mut reader).take(65537).read_line(&mut line)?;
+                &line
+            };
+            if !raw.ends_with('\n') || raw.len() > 65536 {
                 return Err("bad response frame".into());
             }
-            let parsed = json::parse(&line).ok_or("bad receipt")?;
+            let parsed = json::parse(raw).ok_or("bad receipt")?;
             if parsed.string("backend") != Some("jit") {
                 return Err("unexpected backend".into());
             }
@@ -103,7 +112,10 @@ fn measure(
             if results.is_empty() {
                 first = launched.elapsed().as_nanos()
             }
-            results.push((ns, line.clone()));
+            results.push((ns, raw.to_owned()));
+            if let Some(n) = count {
+                reader.consume(n);
+            }
         }
     }
     drop(stdin);

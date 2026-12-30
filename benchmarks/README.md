@@ -29,12 +29,12 @@ The suite runs in a single process in manifest order. It excludes file I/O, JSON
 
 ## Schema 4 and independent release checks
 
-The 42-case suite contains 15 valid computations and 27 error cases. Each case has 101 cold evaluations on separate engines and 101 timed warm evaluations (4,242 of each per backend). The 26 cases that reach execution contribute 2,626 warm execution samples. Cases 37 and 38 use 600,000 fuel to isolate the 4 MiB memory boundary. All other cases use 100,000 fuel. The three additional compute workloads have separate distributions and no classification vote.
+The 42-case suite contains 15 valid computations and 27 error cases. Each case has 101 cold evaluations on separate engines and 101 timed warm evaluations (4242 of each per backend). The 26 cases that reach execution contribute 2626 warm execution samples. Cases 37 and 38 use 600000 fuel to isolate the 4 MiB memory boundary. All other cases use 100000 fuel. The three additional compute workloads have separate distributions and no classification vote.
 
 The top level describes the selected backend, or the interpreter when both run. A combined report adds `jit`, `parity_mismatches` and `speedup`. Ratios compare corresponding warm elapsed percentiles (interpreter divided by JIT). A zero denominator gives null.
 
-- `compile_us` includes bytecode lowering and any native code generation and finalization. `cold_executed_us` measures parse through first execution or runtime trap. Both contain 2,626 samples and exclude all 16 static rejections.
-- `cold_us` pools all 4,242 fresh-engine samples. `first_pass_us` takes only the first sample per case, the population used for schema 3 cold figures. Each payload retains that first observation and has separate cold and compilation distributions.
+- `compile_us` includes bytecode lowering and any native code generation and finalization. `cold_executed_us` measures parse through first execution or runtime trap. Both contain 2626 samples and exclude all 16 static rejections.
+- `cold_us` pools all 4242 fresh-engine samples. `first_pass_us` takes only the first sample per case, the population used for schema 3 cold figures. Each payload retains that first observation and has separate cold and compilation distributions.
 - Cold evaluation starts with an empty cache. After the first evaluation the harness retains that engine, evaluates 100 fresh engines, then runs 101 warm samples on the retained engine. Timers exclude engine construction and destruction. Allocator, runtime and OS state can persist. Warm runs always parse and verify again.
 - Release checks also report `cli_compile_us` and `cli_first_us` from 26 separate CLI processes, one per executable input. These use the same internal timers. At this sample size p99 is the maximum. No latency samples are discarded.
 - Starting with v0.5.0, `cli_samples` retains all 26 per-program receipts' timing fields. `cli_first_us` still starts at source parsing, includes policy validation, compilation and execution or trap, and ends before receipt formatting. The control process additionally records `cli_wall_us` with a monotonic clock around the subprocess call. This includes process creation, reading the input, capturing stdout/stderr and waiting for exit. It includes host harness overhead. A fresh process does not imply an empty OS file cache. The four CLI phase/total distributions and wall time can be recomputed from these samples.
@@ -60,7 +60,7 @@ The checker compares every receipt against host arithmetic, expected faults, pha
 | Phase | Passes | All requests | Reached execution | Meaning |
 | --- | ---: | ---: | ---: | --- |
 | initial | 1 | 42 | 26 | Empty cache, including the first request |
-| warm | 101 | 4,242 | 2,626 | Repeat the entire mixed corpus with one worker |
+| warm | 101 | 4242 | 2626 | Repeat the entire mixed corpus with one worker |
 | unique | 10 | 420 | 260 | Append a different amount of trailing whitespace per pass to require compilation on every executable input |
 
 Use `executed_us` for the JIT round-trip goal. It includes 15 successes and 11 runtime traps per pass. `all_us` also includes 16 static rejections. `engine_us` is the server's internal timer on executable inputs. Each phase has its own distribution. A cache hit skips lowering and native compilation only. These inputs fit the worker cache. Performance of different source mixes and scheduling loads can vary.
@@ -80,3 +80,22 @@ The `bench` command still reports in-process measurements. The independent check
 The host checker fixes the primary transport before measurement. macOS uses the Unix socket-pair helper. Linux and Windows use standard pipes. Both Mac runners also measure the pipe client in a separate child on the same binary after the socket-pair run. See `jit.resident_ipc.transport`, `jit.pipe_control` and the separate `pipe_control.json` samples inside each Mac ZIP. The measurements run in sequence, so host load can differ. Each transport uses identical requests, UTF-8 validation, verification, resource accounting, compilation policy, full JSON receipts and client decoding. The launch timer includes setting up the transport. No source, batch or timer adjustment is made for a slow platform.
 
 The Rust parent takes the executable, the transport (`pipes` or `socket_pair`) and 42 paths in case-number order. The host checker supplies these arguments. A worker and client can spend extra CPU polling during bursts on socket pairs. Both switch to blocking reads when idle. A warm result applies to repeated inputs fitting the code cache. The separate unique phase measures forced compilations in the same process.
+
+## v0.8.0 scoring and artifact provenance
+
+Use a decimal point and no thousands separator. The release tables show microseconds (µs) to three decimal places. One millisecond equals 1000 µs. An IPC phase passes only when **p95 < 100.000 µs and p99 < 100.000 µs**. Equality fails. The checker uses nearest ranks on integer nanoseconds before formatting. A passing percentile does not mean every request met the budget. The `at_or_above_threshold` count includes equality.
+
+| JSON key | Measured population per platform | Timer |
+| --- | --- | --- |
+| `warm_ipc` | 2626 executions or traps from 101 repeated passes | Client encoding through JSON decoding |
+| `cold_jit` | 260 executions or traps from 10 passes with unique source keys | Same round trip including fresh compilation |
+| `initial` | First pass including startup overlap | Reported separately |
+| `cli_repeated.wall_us` | 260 new processes | Parent launch through exit |
+
+The two scored keys are under `jit.resident_ipc` and in the combined report's `summary`. The old `warm` and `unique` phase arrays remain in the raw sample files. They include static rejections for independent review. The 16 static rejections per pass contribute to `all_us` only. The inner `compile_us` timer excludes transport and execution. Every forced compilation requires a non-null compiler timer. CLI and IPC launch times are outside the resident score.
+
+In v0.7.0 the combined JSON lacked an explicit `threshold_us`. Its top-level `warm_below_100us` described in-process engine samples. Recomputing the original IPC distributions gives 3/5 passes for warm IPC and 2/5 for fresh compilation. The old release used milliseconds for launch and CLI wall time. README measurements were local. See [the reconciliation](v0.7.0-audit.md).
+
+Use `python3 tools/aggregate.py DOWNLOAD_DIR DIST_DIR RUN_ID` on the checked-out tested commit with the five unmodified release artifacts from that run. Redirect stdout to a Markdown file outside DIST_DIR. The tool checks the commit recorded in both builds, manifests, raw samples and nearest ranks and generates the release JSON and tables together. The local report has a null source commit when built outside Actions. A successful test job certifies the checks, independently of latency results.
+
+The [mutation corpus](../tests/corpus) and [generated tests](../tests/generated.rs) run separately from the 42-case score. The fixed seed covers 128 input families with array indexes, conditional division and three fuel budgets per family. The [stdio checks](../tools/check_mcp.py) use both production builds and include malformed frames, partial writes, timeout, cancellation, late notification and shutdown.

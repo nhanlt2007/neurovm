@@ -1,0 +1,2 @@
+fn f(x:i64)->i64{if x>0{return 7;}return 17/x;}
+return f(0);

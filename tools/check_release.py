@@ -11,6 +11,9 @@ import tempfile
 import time
 import zipfile
 
+from metrics import classify, self_test
+from check_mcp import check as check_mcp
+
 ROOT = Path(__file__).resolve().parents[1]
 FULL, LITE, OUT = (Path(x).resolve() for x in sys.argv[1:])
 OUT.mkdir(parents=True, exist_ok=True)
@@ -66,7 +69,7 @@ def percentiles(samples, field):
 
 
 def verify(binary,backend,report,files,expected):
-    assert report["backend"]==backend and report["version"]=="0.7.0"
+    assert report["backend"]==backend and report["version"]=="0.8.0"
     assert report["jit_feature"]==(binary==FULL) and not report["debug_assertions"]
     assert report["cases"]==42 and report["warmups_per_case"]==1 and report["repeats_per_case"]==101
     assert [report[k] for k in ("TP","FP","TN","FN","mismatches","static_rejections","runtime_traps")]==[27,0,15,0,0,16,11]
@@ -170,7 +173,9 @@ def resident(files, facts, expected, transport):
             assert type(r["result"]) is type(value) and r["result"] == value
         assert (r["result"],r["diagnostic"],r["fuel_used"],r["peak_mem_bytes"]) == facts[index]
         assert 0 <= r["elapsed_us"] <= us + 0.001
-        phases[phase].append({"case":index+1, "roundtrip_us":us, "engine_us":r["elapsed_us"]})
+        phases[phase].append({"case":index+1, "roundtrip_ns":int(elapsed),
+                              "roundtrip_us":us, "engine_us":r["elapsed_us"],
+                              "compile_us":r["compile_us"]})
     report = {"transport":transport, "launch_to_first_us":header["launch_to_first_ns"]/1000}
     for phase,rows in phases.items():
         executed=[r for r in rows if expected[r["case"]][0]!=2]
@@ -179,16 +184,25 @@ def resident(files, facts, expected, transport):
                          "engine_us":percentiles(executed,"engine_us")}
         print("IPC",phase,report[phase])
     assert report["launch_to_first_us"] >= phases["initial"][0]["roundtrip_us"]
+    contract = classify(phases, {i for i,(code,_) in expected.items() if code != 2})
+    report.update(contract)
     return report, json.dumps(phases,separators=(",",":")).encode()
 
 
 def main():
+    self_test()
     files=sorted((ROOT/"tests/payloads").glob("*.nvm"))+sorted((ROOT/"tests/edge_cases_v2").glob("*.nvm"))
     digests={b:sha(b.read_bytes()) for b in [FULL,LITE]}
     for b in digests:
-        assert invoke(b,"--version")=="neurovm 0.7.0"
+        check_mcp(b)
+        assert invoke(b,"--version")=="neurovm 0.8.0"
     full=bench(FULL)
     lite=bench(LITE)
+    commit = os.environ.get("GITHUB_SHA")
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        assert commit and commit == invoke("git","rev-parse","HEAD")
+    for data in (full, full["jit"], lite):
+        assert data["source_commit"] == commit
     assert full["parity_mismatches"]==0
     expected=references()
     facts=verify(FULL,"interpreter",full,files,expected)
@@ -226,7 +240,7 @@ def main():
     if control is not None:
         data["pipe_control.json"]=control
     data["SHA256SUMS"]="".join(f"{sha(v)}  {k}\n" for k,v in data.items()).encode()
-    package=OUT/f"neurovm-v0.7.0-{full['os']}-{full['arch']}.zip"
+    package=OUT/f"neurovm-v0.8.0-{full['os']}-{full['arch']}.zip"
     with zipfile.ZipFile(package,"w") as z:
         for name,value in data.items():
             item=zipfile.ZipInfo(name)

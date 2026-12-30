@@ -23,31 +23,36 @@ impl BurstReader {
         stream.set_nonblocking(true)?;
         Ok(Self {
             stream,
-            budget: budget.min(Duration::from_micros(96)),
+            budget: budget.min(Duration::from_micros(160)),
         })
     }
 }
 impl Read for BurstReader {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        // Drain ready data with one read. Only start a timer on contention.
+        match self.stream.read(buf) {
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
+            other => return other,
+        }
         let started = Instant::now();
-        // Long runs of PAUSE raised round-trip tails on virtualized Intel.
-        // Keep short gaps there. On ARM, amortize syscalls with backoff.
-        let intel = cfg!(target_arch = "x86_64");
-        let attempts = if intel { 128 } else { 96 };
-        let mut pause = if intel { 8 } else { 4 };
-        for _ in 0..attempts {
+        // A fixed number of PAUSE/YIELD instructions can cost very different
+        // amounts under virtualization. Use elapsed time plus an attempt cap.
+        let mut gap_ns = 150;
+        for _ in 0..192 {
+            let last = Instant::now();
+            for _ in 0..16 {
+                std::hint::spin_loop();
+                if last.elapsed().as_nanos() >= gap_ns {
+                    break;
+                }
+            }
+            gap_ns = (gap_ns + 100).min(900);
             match self.stream.read(buf) {
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
                 other => return other,
             }
             if started.elapsed() >= self.budget {
                 break;
-            }
-            for _ in 0..pause {
-                std::hint::spin_loop();
-            }
-            if !intel {
-                pause = (pause * 2).min(48);
             }
         }
         self.stream.set_nonblocking(false)?;
@@ -66,7 +71,7 @@ pub fn spawn_pair(
     use std::{os::fd::OwnedFd, process::Stdio};
     let (tx, child_rx) = UnixStream::pair()?;
     let (child_tx, rx) = UnixStream::pair()?;
-    let reader = BurstReader::new(rx, Duration::from_micros(96))?;
+    let reader = BurstReader::new(rx, Duration::from_micros(160))?;
     let child = command
         .arg("--socket-pair")
         .stdin(Stdio::from(OwnedFd::from(child_rx)))
