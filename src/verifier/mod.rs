@@ -146,6 +146,7 @@ fn branch(f: &Function, pc: usize, edge: usize, s: &mut [Range]) -> bool {
 // One contiguous row per reachable PC. The worklist only stores indices,
 // so growing the arena never invalidates a live reference. The caller checks
 // the instruction-register product before reserving storage.
+#[derive(Default)]
 struct States {
     width: usize,
     offsets: Vec<u32>,
@@ -186,12 +187,37 @@ impl States {
         changed
     }
 }
+/// Only reuses capacity. Every CFG begins with an empty worklist, an empty
+/// arena, and an unreachable marker at every instruction.
+#[derive(Default)]
+pub(crate) struct Workspace {
+    states: States,
+    queued: Vec<bool>,
+    work: VecDeque<usize>,
+}
+impl Workspace {
+    fn reset(&mut self) {
+        self.states.values.clear();
+        self.states.offsets.clear();
+        self.work.clear();
+        self.queued.clear();
+        if self.states.values.capacity() > 4096
+            || self.states.offsets.capacity() > 512
+            || self.queued.capacity() > 512
+            || self.work.capacity() > 512
+        {
+            *self = Self::default();
+        }
+    }
+}
+
 fn analyze(
     f: &Function,
     id: usize,
     p: &Policy,
     trace: &mut Option<String>,
     budget: &mut usize,
+    workspace: &mut Workspace,
 ) -> Result<()> {
     for (pc, i) in f.code.iter().enumerate() {
         match &i.op {
@@ -250,14 +276,17 @@ fn analyze(
         }
         return Ok(());
     }
-    let mut states = States {
-        width,
-        offsets: vec![u32::MAX; n],
-        values: Vec::with_capacity(n * width),
-    };
+    let Workspace {
+        states,
+        queued,
+        work,
+    } = workspace;
+    states.width = width;
+    states.offsets.resize(n, u32::MAX);
+    states.values.reserve_exact(n * width);
     states.merge(0, out, &f.types, false);
-    let mut queued = vec![false; n];
-    let mut work = VecDeque::from([0]);
+    queued.resize(n, false);
+    work.push_back(0);
 
     let mut saw_fault = false;
     while let Some(pc) = work.pop_front() {
@@ -291,13 +320,13 @@ fn analyze(
             }
         }
     }
-    dbm::check(f, &states, trace, budget)?;
+    dbm::check(f, states, trace, budget)?;
     // Every changed reachable row was processed to convergence. If all
     // transfers succeeded there is no deferred diagnostic to reconstruct.
     if !saw_fault && trace.is_none() {
         return Ok(());
     }
-    finish(f, trace, &states, out)
+    finish(f, trace, states, out)
 }
 // Keep formatting and the deferred diagnostic replay out of the common
 // path. Both still use converged states in source order.
@@ -365,10 +394,22 @@ fn finish(
     Ok(())
 }
 pub fn verify(program: &Program, p: &Policy, trace: &mut Option<String>) -> Result<()> {
+    verify_with(program, p, trace, &mut Workspace::default())
+}
+
+pub(crate) fn verify_with(
+    program: &Program,
+    p: &Policy,
+    trace: &mut Option<String>,
+    workspace: &mut Workspace,
+) -> Result<()> {
     structure::validate(program)?;
     let mut budget = 12_000_000;
     for (id, f) in program.functions.iter().enumerate() {
-        analyze(f, id, p, trace, &mut budget)?
+        let result = analyze(f, id, p, trace, &mut budget, workspace);
+        // Clear on error too, before a caller can reuse this workspace.
+        workspace.reset();
+        result?;
     }
     Ok(())
 }

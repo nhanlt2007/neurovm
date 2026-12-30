@@ -123,3 +123,33 @@ fn synchronous_reply_commits_eviction_even_on_write_error() {
         assert!(r.run("return 0;", &p).compile_us.is_some());
     }
 }
+
+#[test]
+fn repeated_evictions_match_fresh_interpreter() {
+    for backend in modes() {
+        let mut r = Resident::new(backend);
+        for i in 0..256 {
+            let p = Policy {
+                allow_sin: i % 3 != 0,
+                max_fuel: if i % 11 == 0 { 2 } else { 100000 },
+                max_bytes: if i % 13 == 0 { 16 } else { 4194304 },
+                ..Policy::default()
+            };
+            let src = match i % 7 {
+                0 => format!("return {i};"),
+                1 => format!("let a=array(7);for j in 0..7{{a[j]=j+{i};}}return a[6];"),
+                2 => format!("let a=array(2);for j in 0..2{{a[j+1]={i};}}return 0;"),
+                3 => format!("if false{{return {i};}}return 1/0;"),
+                4 => format!("return cap_call(\"math.sin\",{i}.0);"),
+                5 => format!("fn f(x:i64)->i64{{return {i}/x;}}return f(0);"),
+                _ => format!("fn f(x:i64)->i64{{if x>0{{return {i}+x;}}return 0;}}return f(1);"),
+            };
+            let expected = Engine::new(Backend::Interpreter).evaluate(&src, &p, true, false);
+            let actual = r.run(&src, &p);
+            assert_eq!(actual.compile_us.is_some(), expected.compile_us.is_some());
+            assert_eq!(actual.outcome, expected.outcome, "{src}");
+            assert_eq!(actual.stats.fuel_used, expected.stats.fuel_used);
+            assert_eq!(actual.stats.peak_mem_bytes, expected.stats.peak_mem_bytes);
+        }
+    }
+}

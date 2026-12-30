@@ -149,9 +149,13 @@ impl<'a> Parser<'a> {
         }
     }
     fn digits(&mut self) -> Option<()> {
-        let before = self.rest.len();
-        self.rest = self.rest.trim_start_matches(|c: char| c.is_ascii_digit());
-        (self.rest.len() < before).then_some(())
+        let bytes = self.rest.as_bytes();
+        let n = bytes
+            .iter()
+            .position(|b| !b.is_ascii_digit())
+            .unwrap_or(bytes.len());
+        self.rest = &self.rest[n..];
+        (n != 0).then_some(())
     }
     fn value(&mut self, depth: usize) -> Option<Json<'a>> {
         self.remaining = self.remaining.checked_sub(1)?;

@@ -159,8 +159,22 @@ impl Executable {
         (&f.arrays, f.initialized)
     }
     #[cfg(feature = "jit")]
-    pub(crate) fn compile(&mut self, ir: &Program, trace: bool, optimize: bool) -> Result<()> {
-        self.native = Some(crate::jit::Native::compile(ir, self, trace, optimize)?);
+    pub(crate) fn retire(mut self, spare: &mut crate::jit::Spare) {
+        if let Some(native) = self.native.take() {
+            spare.retire(native);
+        }
+    }
+    #[cfg(feature = "jit")]
+    pub(crate) fn compile(
+        &mut self,
+        ir: &Program,
+        trace: bool,
+        optimize: bool,
+        spare: &mut crate::jit::Spare,
+    ) -> Result<()> {
+        self.native = Some(crate::jit::Native::compile(
+            ir, self, trace, optimize, spare,
+        )?);
         Ok(())
     }
     pub(crate) fn run(&mut self, p: &Policy, s: &mut Stats, trace: bool) -> Result<Value> {

@@ -59,25 +59,15 @@ impl Read for BurstReader {
             other => return other,
         }
         let started = Instant::now();
-        // On Intel, avoid consulting the host clock inside every PAUSE
-        // sequence. Check the deadline after each unsuccessful read.
-        #[cfg(not(target_arch = "x86_64"))]
-        let mut gap_ns = 100;
-        for _ in 0..144 {
+        // Sample the clock once per missed read. Space out retries during
+        // a longer wait without a second timer loop between syscalls.
+        for attempt in 0..144 {
             #[cfg(target_arch = "x86_64")]
-            for _ in 0..4 {
-                std::hint::spin_loop();
-            }
+            let hints = if attempt < 12 { 4 } else { 8 };
             #[cfg(not(target_arch = "x86_64"))]
-            {
-                let last = Instant::now();
-                for _ in 0..16 {
-                    std::hint::spin_loop();
-                    if last.elapsed().as_nanos() >= gap_ns {
-                        break;
-                    }
-                }
-                gap_ns = (gap_ns + 125).min(1400);
+            let hints = 4 + attempt.min(12);
+            for _ in 0..hints {
+                std::hint::spin_loop();
             }
             match self.stream.read(buf) {
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}

@@ -29,7 +29,7 @@ jobs:
       - run: cargo test --workspace --frozen
       - run: cargo test --workspace --no-default-features --frozen
       - run: cargo test --workspace --release --frozen
-      - name: Compile pinned v0.8.0 comparison with the same toolchain
+      - name: Compile pinned v0.9.0 comparison with the same toolchain
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == "Windows" ]]; then python tools/build_control.py; else python3 tools/build_control.py; fi

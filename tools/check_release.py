@@ -70,7 +70,7 @@ def percentiles(samples, field):
 
 
 def verify(binary,backend,report,files,expected):
-    assert report["backend"]==backend and report["version"]=="0.9.0"
+    assert report["backend"]==backend and report["version"]=="0.10.0"
     assert report["jit_feature"]==(binary==FULL) and not report["debug_assertions"]
     assert report["cases"]==42 and report["warmups_per_case"]==1 and report["repeats_per_case"]==101
     assert [report[k] for k in ("TP","FP","TN","FN","mismatches","static_rejections","runtime_traps")]==[27,0,15,0,0,16,11]
@@ -215,6 +215,7 @@ def resident(files, facts, expected, transport, client, worker):
         assert 0 <= r["elapsed_us"] <= us + 0.001
         phases[phase].append({"case":index+1, "roundtrip_ns":int(elapsed),
                               "roundtrip_us":us, "engine_us":r["elapsed_us"],
+                              "verify_us":r["verify_us"], "exec_us":r["exec_us"],
                               "compile_us":r["compile_us"]})
     report = {"transport":transport, "launch_to_first_us":header["launch_to_first_ns"]/1000}
     for phase,rows in phases.items():
@@ -232,8 +233,8 @@ def resident(files, facts, expected, transport, client, worker):
 
 def measurements(jit, files, facts, expected):
     transport = "socket_pair" if sys.platform == "darwin" else "pipes"
-    assert invoke(WORKER,"--version") == "neurovm 0.8.0"
-    workers = {"v0.8.0": WORKER, "v0.9.0": FULL}
+    assert invoke(WORKER,"--version") == "neurovm 0.9.0"
+    workers = {"v0.9.0": WORKER, "v0.10.0": FULL}
     runs = {name: [] for name in workers}
     samples = {name: [] for name in workers}
     clients = {}
@@ -253,7 +254,7 @@ def measurements(jit, files, facts, expected):
                 runs[name].append(result)
                 samples[name].append(raw)
         if transport == "socket_pair":
-            jit["pipe_control"], control = resident(files,facts,expected,"pipes",clients["v0.9.0"],FULL)
+            jit["pipe_control"], control = resident(files,facts,expected,"pipes",clients["v0.10.0"],FULL)
             for i in range(ROUNDS):
                 for name in (list(workers) if i % 2 == 0 else list(reversed(workers))):
                     runs[name][i]["sparse_worker_cpu_us"] = sparse_cpu(workers[name])
@@ -261,7 +262,7 @@ def measurements(jit, files, facts, expected):
     jit["control_sha256"] = sha(WORKER.read_bytes())
     jit["ipc_runs"] = runs
     jit["stability"] = {name:stability(rows) for name,rows in runs.items()}
-    jit["resident_ipc"] = runs["v0.9.0"][0]
+    jit["resident_ipc"] = runs["v0.10.0"][0]
     return samples, control
 
 
@@ -271,7 +272,7 @@ def main():
     digests={b:sha(b.read_bytes()) for b in [FULL,LITE,WORKER]}
     for b in (FULL,LITE):
         check_mcp(b)
-        assert invoke(b,"--version")=="neurovm 0.9.0"
+        assert invoke(b,"--version")=="neurovm 0.10.0"
     full=bench(FULL)
     lite=bench(LITE)
     commit = os.environ.get("GITHUB_SHA")
@@ -311,7 +312,7 @@ def main():
     if control is not None:
         data["pipe_control.json"]=json.dumps(control,separators=(",",":")).encode()
     data["SHA256SUMS"]="".join(f"{sha(v)}  {k}\n" for k,v in data.items()).encode()
-    package=OUT/f"neurovm-v0.9.0-{full['os']}-{full['arch']}.zip"
+    package=OUT/f"neurovm-v0.10.0-{full['os']}-{full['arch']}.zip"
     with zipfile.ZipFile(package,"w") as z:
         for name,value in data.items():
             item=zipfile.ZipInfo(name)

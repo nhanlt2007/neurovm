@@ -1,11 +1,11 @@
-"""Build the pinned v0.8.0 worker and retain its own client sources for paired runs."""
+"""Build the pinned v0.9.0 worker and retain its own client sources for paired runs."""
 from pathlib import Path
 import os
 import shutil
 import subprocess
 import tempfile
 
-BASE = "d4c182a185287bdafb5faf00942e34e081a403bc"
+BASE = "739b69fdb6db54072c98865096f8e7dd06d313df"
 ROOT = Path(__file__).resolve().parents[1]
 CONTROL = ROOT / "target" / "control"
 WORKER = CONTROL / ("neurovm.exe" if os.name == "nt" else "neurovm")

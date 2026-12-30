@@ -13,7 +13,7 @@ from build_control import BASE
 TARGETS = {"ubuntu-latest": "linux-x86_64", "ubuntu-24.04-arm": "linux-aarch64",
            "macos-latest": "macos-aarch64", "macos-15-intel": "macos-x86_64",
            "windows-latest": "windows-x86_64"}
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 
 
 def digest(data):
@@ -36,6 +36,9 @@ def validate(report, samples, programs):
         for s in rows:
             assert s["roundtrip_ns"]/1000 == s["roundtrip_us"]
             assert 0 <= s["engine_us"] <= s["roundtrip_us"] + 0.001
+            assert (s["exec_us"] is not None) == (s["case"] in allowed)
+            parts = [s[k] for k in ("verify_us","compile_us","exec_us") if s[k] is not None]
+            assert min(parts) >= 0 and sum(parts) <= s["engine_us"] + 0.003
             assert (s["compile_us"] is None) == (phase == "warm" or s["case"] not in allowed)
         for key, group, field in (("all_us",rows,"roundtrip_us"),
                                   ("executed_us",live,"roundtrip_us"),
@@ -75,7 +78,7 @@ def package(folder, target, commit):
         jit = data["jit"]
         assert jit["control_commit"] == BASE and len(bytes.fromhex(jit["control_sha256"])) == 32
         data["ipc_samples"] = json.loads(archive.read("ipc_samples.json"))
-        versions = {"v0.8.0","v"+VERSION}
+        versions = {"v0.9.0","v"+VERSION}
         assert set(data["ipc_samples"]) == set(jit["ipc_runs"]) == set(jit["stability"]) == versions
         for version in versions:
             reports = jit["ipc_runs"][version]
@@ -116,7 +119,7 @@ def render(result):
              "then the number of rounds that passed. Both percentiles must be strictly "
              "below 100.000 µs in every round. The timer includes request encoding through "
              "complete JSON decoding. No slow samples were removed.", "",
-             "| Target | warm_ipc | cold_jit | ≥ 100 µs v0.8.0 → v0.9.0 |",
+             "| Target | warm_ipc | cold_jit | ≥ 100 µs v0.9.0 → v0.10.0 |",
              "| --- | ---: | ---: | ---: |"]
     def count(target):
         return sum(target[k]["at_or_above_threshold"] for k in PHASES)
@@ -132,11 +135,15 @@ def render(result):
               "The two versions run alternately on the same machine using their respective "
               "clients and workers. macOS uses private socket pairs. Linux and Windows use pipes.", ""]
     for k in PHASES:
-        table.append(f"- `{k}` passed every round on {result['passed_targets'][k]}/5 targets.")
-    for label,key in [("v0.8.0","control"),("v0.9.0","summary")]:
+        row = result["phase_totals"]["v"+VERSION][k]
+        base = result["phase_totals"]["v0.9.0"][k]
+        table.append(f"- `{k}` passed {row['passed_runs']}/25 rounds and every round on "
+                     f"{result['passed_targets'][k]}/5 targets. Counts ≥ 100 µs went from "
+                     f"{base['at_or_above_threshold']} to {row['at_or_above_threshold']} of {row['n']}.")
+    for label,key in [("v0.9.0","control"),("v0.10.0","summary")]:
         table.append(f"- {label} had {sum(map(count,result[key].values()))} of 72150 scored requests at or above 100.000 µs.")
     table += ["", "## CPU time and separate controls", "",
-              "CPU columns show median µs per run for v0.8.0 → v0.9.0. "
+              "CPU columns show median µs per run for v0.9.0 → v0.10.0. "
               "Burst includes the whole client and worker process tree for 4704 requests. "
               "Sparse measures only the worker for 128 requests spaced by 2 ms on macOS. "
               "Both include startup and shutdown. These are total CPU costs, including work "
@@ -154,16 +161,17 @@ def render(result):
         row.append(f"{ctrl['p95_us']:.3f} / {ctrl['p99_us']:.3f}" if ctrl else "—")
         table.append("| "+" | ".join(row)+" |")
     table += ["", "## Changes and verification", "",
-              "Unix readers start in blocking mode, arm polling during bursts and return to "
-              "blocking reads after a bounded wait. JSON receipts use fewer temporary strings. "
+              "The resident baseline JIT can reclaim one wiped, non-executable page on eligible targets. "
+              "Every forced compilation still emits a fresh native image. The verifier reuses "
+              "bounded workspace capacity and the Unix client uses fewer clock reads. "
               "Each request still goes through full verification and resource checks.",
               "", "Both builds passed the 42-case checks and MCP tests on each runner. "
               "Each corpus run matched 15 values, 16 static rejections and 11 runtime traps. "
               "The combined JSON retains all IPC samples and per-binary SHA-256. "
               "Runner load can change between rounds. These observations do not guarantee deadlines. "
               "No independent audit, publisher signature or notarization is implied.", "",
-              "[Methodology](https://github.com/nhanlt2007/neurovm/blob/v0.9.0/benchmarks/README.md) "
-              "and [threat model](https://github.com/nhanlt2007/neurovm/blob/v0.9.0/THREAT_MODEL.md)."]
+              "[Methodology](https://github.com/nhanlt2007/neurovm/blob/v0.10.0/benchmarks/README.md) "
+              "and [threat model](https://github.com/nhanlt2007/neurovm/blob/v0.10.0/THREAT_MODEL.md)."]
     return "\n".join(table)+"\n"
 
 
@@ -183,9 +191,14 @@ def main(folder, output, run):
         result["packages"][path.name] = sha
         result["platforms"][target] = data
         result["summary"][target] = data["jit"]["stability"]["v"+VERSION]
-        result["control"][target] = data["jit"]["stability"]["v0.8.0"]
+        result["control"][target] = data["jit"]["stability"]["v0.9.0"]
     result["passed_targets"] = {k:sum(row[k]["pass"] for row in result["summary"].values())
                                 for k in PHASES}
+    result["phase_totals"] = {
+        label: {phase: {key: sum(target[phase][key] for target in group.values())
+                        for key in ("n","passed_runs","at_or_above_threshold")} for phase in PHASES}
+        for label,group in [("v0.9.0",result["control"]),("v"+VERSION,result["summary"])]}
+    result["cold_jit_25_of_25"] = result["phase_totals"]["v"+VERSION]["cold_jit"]["passed_runs"] == 25
     output.mkdir(exist_ok=True,parents=True)
     for path in paths:
         shutil.copyfile(path, output/path.name)

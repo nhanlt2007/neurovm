@@ -299,11 +299,53 @@ impl Drop for Pages {
         }
     }
 }
+/// One detached, non-executable page per resident. No function pointer or
+/// compiled image survives retirement. Linux ARM64 keeps the BTI provider.
+#[derive(Default)]
+pub(crate) struct Spare {
+    #[cfg(not(all(target_arch = "aarch64", target_os = "linux")))]
+    writable: Option<Pages>,
+}
+
+impl Spare {
+    pub(crate) fn retire(&mut self, native: Native) {
+        #[cfg(all(target_arch = "aarch64", target_os = "linux"))]
+        drop(native);
+        #[cfg(not(all(target_arch = "aarch64", target_os = "linux")))]
+        {
+            use region::Protection;
+            let Native {
+                _pages: mut pages,
+                functions,
+                ..
+            } = native;
+            drop(functions);
+            let Pages::Private(block) = &mut pages else {
+                return;
+            };
+            if self.writable.is_some() || block.len() != region::page::size() {
+                return;
+            }
+            let ptr = block.as_mut_ptr::<u8>();
+            // SAFETY: ownership has been transferred out of the evicted slot.
+            // No dispatch can borrow it and its only entry table was dropped.
+            // On OS refusal, drop the mapping without writing or retaining it.
+            unsafe {
+                if region::protect(ptr, block.len(), Protection::READ_WRITE).is_err() {
+                    return;
+                }
+                ptr.write_bytes(0, block.len());
+            }
+            self.writable = Some(pages);
+        }
+    }
+}
+
 impl Pages {
     // Linux ARM64 needs Cranelift's PROT_BTI finalization. Elsewhere a
     // single private allocation avoids the Windows file mapping and its
     // shared view. Only this function can write baseline machine code.
-    fn seal(image: &[u8]) -> Result<Self> {
+    fn seal(image: &[u8], _spare: &mut Spare) -> Result<Self> {
         if image.is_empty() {
             return Err(fail("empty native image"));
         }
@@ -326,7 +368,18 @@ impl Pages {
         #[cfg(not(all(target_arch = "aarch64", target_os = "linux")))]
         {
             use region::Protection;
-            let mut block = region::alloc(image.len(), Protection::READ_WRITE).map_err(fail)?;
+            let mut pages = match (image.len() <= region::page::size())
+                .then(|| _spare.writable.take())
+                .flatten()
+            {
+                Some(pages) => pages,
+                None => {
+                    Self::Private(region::alloc(image.len(), Protection::READ_WRITE).map_err(fail)?)
+                }
+            };
+            let Self::Private(block) = &mut pages else {
+                return Err(fail("invalid code owner"));
+            };
             let dst = block.as_mut_ptr::<u8>();
             if dst.is_null() || block.len() < image.len() {
                 return Err(fail("invalid code allocation"));
@@ -336,11 +389,11 @@ impl Pages {
             // instruction-cache synchronization have both succeeded.
             unsafe {
                 std::ptr::copy_nonoverlapping(image.as_ptr(), dst, image.len());
-                icache::clear_cache(dst.cast(), image.len()).map_err(fail)?;
+                icache::clear_cache(dst.cast(), block.len()).map_err(fail)?;
                 region::protect(dst, block.len(), Protection::READ_EXECUTE).map_err(fail)?;
             }
             icache::pipeline_flush_mt().map_err(fail)?;
-            Ok(Self::Private(block))
+            Ok(pages)
         }
     }
 }
@@ -351,7 +404,7 @@ pub(crate) struct Native {
 }
 impl Native {
     #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
-    fn baseline(p: &Program, code: &crate::vm::Executable) -> Result<Self> {
+    fn baseline(p: &Program, code: &crate::vm::Executable, spare: &mut Spare) -> Result<Self> {
         // Position-independent functions share one page-aligned image.
         // The first assembler buffer becomes the image without another copy.
         let mut image = Vec::<u8>::new();
@@ -371,7 +424,7 @@ impl Native {
                 image.extend_from_slice(&bytes);
             }
         }
-        let pages = Pages::seal(&image)?;
+        let pages = Pages::seal(&image, spare)?;
         let base = match &pages {
             #[cfg(all(target_arch = "aarch64", target_os = "linux"))]
             Pages::Baseline(_, ptr) => *ptr,
@@ -400,12 +453,13 @@ impl Native {
         code: &crate::vm::Executable,
         trace: bool,
         optimize: bool,
+        spare: &mut Spare,
     ) -> Result<Self> {
         // ARM64 resume PCs must fit imm12. The structural verifier bounds
         // register indices to 0..1024. Tracing uses the optimizing backend.
         #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
         if !optimize && !trace && p.functions().iter().all(|f| f.code.len() <= 4096) {
-            return Self::baseline(p, code);
+            return Self::baseline(p, code, spare);
         }
         Self::optimizing(p, code, trace)
     }
@@ -505,12 +559,48 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(not(all(target_arch = "aarch64", target_os = "linux")))]
+    fn retired_page_is_wiped_and_resealed() -> Result<()> {
+        let mut pool = Spare::default();
+        let mut previous = None;
+        for src in ["return 41+1;", "return 9;", "return 3*7;"] {
+            let ir = crate::frontend::parse(src)?;
+            crate::verifier::verify(&ir, &crate::Policy::default(), &mut None)?;
+            let code = crate::vm::Executable::lower(&ir);
+            let native = Native::compile(&ir, &code, false, false, &mut pool)?;
+            let addr = native.functions[0].entry as *const u8;
+            assert!(pool.writable.is_none());
+            if let Some(old) = previous {
+                assert_eq!(addr, old);
+            }
+            assert_eq!(
+                region::query(addr).map_err(fail)?.protection(),
+                region::Protection::READ_EXECUTE
+            );
+            previous = Some(addr);
+            pool.retire(native);
+            let Some(Pages::Private(page)) = &pool.writable else {
+                return Err(fail("missing writable page"));
+            };
+            assert_eq!(
+                region::query(page.as_ptr::<u8>())
+                    .map_err(fail)?
+                    .protection(),
+                region::Protection::READ_WRITE
+            );
+            // SAFETY: this test owns the spare and just established that it is readable.
+            let bytes = unsafe { std::slice::from_raw_parts(page.as_ptr::<u8>(), page.len()) };
+            assert!(bytes.iter().all(|b| *b == 0));
+        }
+        Ok(())
+    }
+    #[test]
     fn published_code_is_read_execute() -> Result<()> {
         let ir = crate::frontend::parse("fn inc(x:i64)->i64{return x+1;}return inc(41);")?;
         crate::verifier::verify(&ir, &crate::Policy::default(), &mut None)?;
         let code = crate::vm::Executable::lower(&ir);
         for optimize in [false, true] {
-            let native = Native::compile(&ir, &code, false, optimize)?;
+            let native = Native::compile(&ir, &code, false, optimize, &mut Spare::default())?;
             assert_eq!(native.functions.len(), 2);
             for f in &native.functions {
                 let page = region::query(f.entry as *const u8).map_err(fail)?;

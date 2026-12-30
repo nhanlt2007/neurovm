@@ -15,13 +15,12 @@ fn process(
     let mut resident = Resident::new(backend);
     let mut source = Vec::new();
     let mut line = String::with_capacity(512);
-    let mut len = [0; 4];
-    let mut fuel = [0; 4];
+    let mut header = [0; 8];
     while !input.fill_buf()?.is_empty() {
-        input.read_exact(&mut len)?;
-        input.read_exact(&mut fuel)?;
-        let n = u32::from_le_bytes(len) as usize;
-        let max_fuel = u64::from(u32::from_le_bytes(fuel));
+        input.read_exact(&mut header)?;
+        let [a, b, c, d, e, f, g, h] = header;
+        let n = u32::from_le_bytes([a, b, c, d]) as usize;
+        let max_fuel = u64::from(u32::from_le_bytes([e, f, g, h]));
         if n > SOURCE_LIMIT || max_fuel > host.max_fuel {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,

@@ -113,12 +113,22 @@ impl Engine {
             cached: None,
         }
     }
-    fn lower(&self, ir: &ir::Program, _trace: bool) -> Result<vm::Executable> {
+    fn lower(
+        &self,
+        ir: &ir::Program,
+        _trace: bool,
+        _scratch: Option<&mut ResidentScratch>,
+    ) -> Result<vm::Executable> {
         let code = vm::Executable::lower(ir);
         #[cfg(feature = "jit")]
         if self.backend != Backend::Interpreter {
             let mut code = code;
-            code.compile(ir, _trace, self.backend == Backend::Cranelift)?;
+            let mut empty = jit::Spare::default();
+            let page = match _scratch {
+                Some(s) => &mut s.page,
+                None => &mut empty,
+            };
+            code.compile(ir, _trace, self.backend == Backend::Cranelift, page)?;
             return Ok(code);
         }
         Ok(code)
@@ -132,7 +142,7 @@ impl Engine {
         p: &Policy,
         execute: bool,
         inspect: bool,
-        spare: Option<&mut Vec<u64>>,
+        mut scratch: Option<&mut ResidentScratch>,
         cancel: Option<&AtomicBool>,
     ) -> Report {
         let start = Instant::now();
@@ -147,7 +157,11 @@ impl Engine {
         };
         let checked = check().and_then(|()| frontend::parse(src)).and_then(|ir| {
             check()?;
-            verifier::verify(&ir, p, &mut trace)?;
+            if let Some(s) = scratch.as_deref_mut() {
+                verifier::verify_with(&ir, p, &mut trace, &mut s.verification)?;
+            } else {
+                verifier::verify(&ir, p, &mut trace)?;
+            }
             check()?;
             Ok(ir)
         });
@@ -160,7 +174,7 @@ impl Engine {
             }
             if !matches!(&self.cached,Some((key,mode,_)) if key==src && *mode==inspect) {
                 let now = Instant::now();
-                let code = self.lower(&ir, inspect);
+                let code = self.lower(&ir, inspect, scratch.as_deref_mut());
                 compile_us = Some(now.elapsed().as_secs_f64() * 1e6);
                 self.cached = Some((src.to_owned(), inspect, code?));
             }
@@ -170,8 +184,8 @@ impl Engine {
                 .ok_or_else(|| Error::new(0, "CompileError", "missing code"))?;
             // Only lend storage after successful verification and lowering.
             // Admission, fuel precharge and zeroing still run in Frame::new.
-            if let Some(spare) = spare {
-                code.set_scratch(std::mem::take(spare));
+            if let Some(s) = scratch {
+                code.set_scratch(std::mem::take(&mut s.words));
             }
             let now = Instant::now();
             let result = if cancel.is_some() {
@@ -204,13 +218,21 @@ pub fn evaluate_cancellable(src: &str, p: &Policy, execute: bool, cancel: &Atomi
     Engine::new(Backend::Interpreter).evaluate_inner(src, p, execute, false, None, Some(cancel))
 }
 
+#[derive(Default)]
+struct ResidentScratch {
+    words: Vec<u64>,
+    verification: verifier::Workspace,
+    #[cfg(feature = "jit")]
+    page: jit::Spare,
+}
+
 /// A bounded, single-tenant code cache. Reuse executable images only,
 /// never an authorization decision, guest result, or initialized frame.
 pub struct Resident {
     backend: Backend,
     entries: Vec<Engine>,
     next: usize,
-    scratch: Vec<u64>,
+    scratch: ResidentScratch,
 }
 
 impl Resident {
@@ -221,7 +243,7 @@ impl Resident {
             backend,
             entries: Vec::with_capacity(Self::SLOTS),
             next: 0,
-            scratch: Vec::new(),
+            scratch: ResidentScratch::default(),
         }
     }
 
@@ -252,19 +274,25 @@ impl Resident {
         if let Some((_, _, code)) = &mut engine.cached {
             let words = code.take_scratch();
             // All entries share at most one reusable main frame.
-            if words.capacity() >= self.scratch.capacity() && words.capacity() <= 524288 {
-                self.scratch = words;
+            if words.capacity() >= self.scratch.words.capacity() && words.capacity() <= 524288 {
+                self.scratch.words = words;
             }
         }
         // A cold miss already owns the fresh engine alongside the old slots.
-        // Let the peer decode the response while the old RX mapping is freed.
+        // Let the peer decode the response while the old RX mapping is retired.
         // Publish no guest state, and keep no asynchronous cleanup backlog.
         let result = reply(report);
         if fresh.cached.is_some() {
             if self.entries.len() < Self::SLOTS {
                 self.entries.push(fresh);
             } else {
-                self.entries[self.next] = fresh;
+                let old = std::mem::replace(&mut self.entries[self.next], fresh);
+                #[cfg(feature = "jit")]
+                if let Some((_, _, code)) = old.cached {
+                    code.retire(&mut self.scratch.page);
+                }
+                #[cfg(not(feature = "jit"))]
+                drop(old);
                 self.next = (self.next + 1) % Self::SLOTS;
             }
         }
