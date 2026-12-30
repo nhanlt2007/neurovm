@@ -72,7 +72,13 @@ pub fn parse(input: &str) -> Option<Json<'_>> {
 }
 impl<'a> Parser<'a> {
     fn ws(&mut self) {
-        self.rest = self.rest.trim_start_matches([' ', '\r', '\t', '\n'])
+        // Most receipt fields are adjacent, with no whitespace to skip.
+        while matches!(
+            self.rest.as_bytes().first(),
+            Some(b' ' | b'\r' | b'\t' | b'\n')
+        ) {
+            self.rest = &self.rest[1..];
+        }
     }
     fn take(&mut self, s: &str) -> bool {
         if let Some(rest) = self.rest.strip_prefix(s) {

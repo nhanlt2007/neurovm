@@ -130,7 +130,7 @@ with subprocess.Popen(["neurovm", "ipc", "--backend", "jit"],
 
 ### Lower latency on macOS
 
-The v0.9.0 Rust client can launch the worker with two private, unnamed Unix socket pairs. Each direction has its own reader and blocking writer. Readers start in blocking mode. Quick reads enable bounded polling during bursts, with up to 96 retries and time budgets of 32 µs on the worker and 64 µs on the client. An idle worker returns to a blocking read. The wire format, verification, host policy and JSON receipts are identical to those of the pipe client.
+The v0.9.0 Rust client can launch the worker with two private, unnamed Unix socket pairs. Each direction has its own reader and blocking writer. Readers start in blocking mode. Quick reads enable bounded polling during bursts, with up to 144 retries and time budgets of 48 µs on the worker and 112 µs on the client. An idle worker returns to a blocking read. The wire format, verification, host policy and JSON receipts are identical to those of the pipe client.
 
 ```rust
 use neurovm::transport::spawn_pair;
@@ -171,38 +171,38 @@ The [five-platform CI data](https://github.com/nhanlt2007/neurovm/releases/downl
 
 | Version | Phase | Samples | Worst p95 (µs) | Worst p99 (µs) | ≥ 100 µs | Rounds passed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| v0.8.0 | `warm_ipc` | 13130 | 6.625 | 8.041 | 0 | 5/5 |
-| v0.8.0 | `cold_jit` | 1300 | 20.417 | 34.125 | 1 | 5/5 |
-| v0.9.0 | `warm_ipc` | 13130 | 6.042 | 7.291 | 0 | 5/5 |
-| v0.9.0 | `cold_jit` | 1300 | 15.541 | 25.291 | 0 | 5/5 |
+| v0.8.0 | `warm_ipc` | 13130 | 8.083 | 12.833 | 0 | 5/5 |
+| v0.8.0 | `cold_jit` | 1300 | 17.292 | 23.166 | 0 | 5/5 |
+| v0.9.0 | `warm_ipc` | 13130 | 7.750 | 9.875 | 1 | 5/5 |
+| v0.9.0 | `cold_jit` | 1300 | 16.500 | 20.875 | 0 | 5/5 |
 
-For 128 requests with 2 ms pauses, median worker CPU time went from 15236 µs to 7043 µs. Median combined CPU time over a burst of 4704 requests went from 45698 µs to 43409 µs. Both include startup and shutdown. The separate 260-process CLI control measured 3093.000 µs p95 and 3392.666 µs p99. See the [methodology](benchmarks/README.md) for sample populations and limitations.
+For 128 requests with 2 ms pauses, median worker CPU time went from 17318 µs to 6330 µs. Median combined CPU time over a burst of 4704 requests went from 46054 µs to 44647 µs. Both include startup and shutdown. The separate 260-process CLI control measured 2727.708 µs p95 and 3106.500 µs p99. See the [methodology](benchmarks/README.md) for sample populations and limitations.
 
 ### Local engine and CLI details
 
 | JIT first use (µs) | Samples | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |
-| Lowering and native compilation | 2626 | 1.833 | 3.625 | 6.084 |
-| Parse through first execution | 2626 | 5.542 | 11.042 | 17.375 |
-| Compilation per CLI process | 26 | 9.458 | 11.250 | 13.583 |
-| First evaluation per CLI process | 26 | 29.541 | 43.292 | 45.292 |
-| Parent launch through CLI exit | 26 | 3028.917 | 3392.666 | 3447.083 |
+| Lowering and native compilation | 2626 | 1.709 | 2.541 | 4.333 |
+| Parse through first execution | 2626 | 4.917 | 8.083 | 10.125 |
+| Compilation per CLI process | 26 | 7.833 | 9.667 | 11.125 |
+| First evaluation per CLI process | 26 | 21.667 | 31.542 | 32.250 |
+| Parent launch through CLI exit | 26 | 2519.167 | 3122.875 | 3174.458 |
 
 The last row includes process creation, file I/O, output capture and exit. The other rows use internal timers. Each of the 26 CLI observations comes from a separate process with one program and no warmup. At this sample size p99 is the slowest input. Warm samples include fresh parsing and verification with a one-entry code cache. Warm and all-case cold columns below include all 42 programs. Each column uses 4242 evaluations per configuration.
 
 | Configuration | Warm p50 (µs) | Warm p95 (µs) | Warm p99 (µs) | Cold p95 (µs) | Cold p99 (µs) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interpreter-only build | 0.417 | 4.000 | 6.333 | 4.375 | 12.000 |
-| Default build, interpreter | 0.458 | 3.750 | 4.625 | 3.958 | 5.625 |
-| Default build, single-pass JIT | 0.458 | 2.625 | 4.208 | 9.750 | 15.167 |
+| Interpreter-only build | 0.417 | 2.917 | 4.000 | 3.833 | 4.250 |
+| Default build, interpreter | 0.625 | 4.792 | 6.292 | 5.917 | 6.750 |
+| Default build, single-pass JIT | 0.458 | 2.583 | 3.917 | 7.417 | 9.209 |
 
 These three extra workloads are separate from the 42-case score. Speedup divides default-build interpreter warm p50 by JIT warm p50.
 
 | Workload | Interpreter-only p50 (µs) | Interpreter p50 (µs) | JIT p50 (µs) | Speedup |
 | --- | ---: | ---: | ---: | ---: |
-| 2048-term dot product | 90.000 | 88.167 | 11.375 | 7.75× |
-| Sieve below 512 | 28.542 | 28.375 | 5.792 | 4.90× |
-| 100 × 100 nested loops | 206.292 | 194.000 | 18.958 | 10.23× |
+| 2048-term dot product | 86.667 | 117.167 | 10.834 | 10.81× |
+| Sieve below 512 | 26.250 | 34.833 | 5.334 | 6.53× |
+| 100 × 100 nested loops | 191.083 | 222.167 | 18.250 | 12.17× |
 
 Run `neurovm bench` to compare the interpreter and single-pass JIT. Use `neurovm bench --backend cranelift` to measure optimizing compilation separately. The [methodology](benchmarks/README.md) explains the independent binary checks, memory-case fuel policy and nearest-rank percentiles. Timings depend on the program and host. Tracing and optimizing compilation can cost substantially more.
 

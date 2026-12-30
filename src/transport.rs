@@ -24,7 +24,7 @@ impl BurstReader {
         stream.set_nonblocking(false)?;
         Ok(Self {
             stream,
-            budget: budget.min(Duration::from_micros(64)),
+            budget: budget.min(Duration::from_micros(112)),
             polling: false,
         })
     }
@@ -38,7 +38,7 @@ impl BurstReader {
         }
         let start = Instant::now();
         let count = self.stream.read(buf)?;
-        if count != 0 && !self.budget.is_zero() && start.elapsed() < Duration::from_millis(1) {
+        if count != 0 && !self.budget.is_zero() && start.elapsed() < Duration::from_micros(500) {
             self.stream.set_nonblocking(true)?;
             self.polling = true;
         }
@@ -62,8 +62,8 @@ impl Read for BurstReader {
         // On Intel, avoid consulting the host clock inside every PAUSE
         // sequence. Check the deadline after each unsuccessful read.
         #[cfg(not(target_arch = "x86_64"))]
-        let mut gap_ns = 150;
-        for _ in 0..96 {
+        let mut gap_ns = 100;
+        for _ in 0..144 {
             #[cfg(target_arch = "x86_64")]
             for _ in 0..4 {
                 std::hint::spin_loop();
@@ -77,7 +77,7 @@ impl Read for BurstReader {
                         break;
                     }
                 }
-                gap_ns = (gap_ns + 100).min(900);
+                gap_ns = (gap_ns + 125).min(1400);
             }
             match self.stream.read(buf) {
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
@@ -100,7 +100,9 @@ pub fn spawn_pair(
     use std::{os::fd::OwnedFd, process::Stdio};
     let (tx, child_rx) = UnixStream::pair()?;
     let (child_tx, rx) = UnixStream::pair()?;
-    let reader = BurstReader::new(rx, Duration::from_micros(64))?;
+    // A response may include native compilation. Let a busy client wait
+    // longer than the worker, which only waits for the next request.
+    let reader = BurstReader::new(rx, Duration::from_micros(112))?;
     let child = command
         .arg("--socket-pair")
         .stdin(Stdio::from(OwnedFd::from(child_rx)))
@@ -119,7 +121,7 @@ mod tests {
             let (mut tx, rx) = UnixStream::pair()?;
             let mut r = BurstReader::new(rx, budget)?;
             assert!(!r.polling);
-            assert!(r.budget <= Duration::from_micros(64));
+            assert!(r.budget <= Duration::from_micros(112));
             assert_eq!(r.read(&mut [])?, 0);
             tx.write_all(b"abcdef")?;
             let mut bytes = [0; 3];

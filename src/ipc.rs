@@ -52,6 +52,18 @@ fn process(
     Ok(())
 }
 pub fn serve(backend: Backend, host: &Policy) -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        use std::{fs::File, io::IsTerminal, os::windows::io::AsHandle};
+        // Use binary handles for redirected IPC. Keep the console path for
+        // interactive use. Only duplicates are owned and closed here.
+        let (rx, tx) = (io::stdin(), io::stdout());
+        if !rx.is_terminal() && !tx.is_terminal() {
+            let input = File::from(rx.as_handle().try_clone_to_owned()?);
+            let output = File::from(tx.as_handle().try_clone_to_owned()?);
+            return process(io::BufReader::new(input), output, backend, host);
+        }
+    }
     process(io::stdin().lock(), io::stdout().lock(), backend, host)
 }
 #[cfg(unix)]
@@ -63,14 +75,18 @@ pub fn serve_pair(backend: Backend, host: &Policy) -> io::Result<()> {
     // Only the inherited reader is switched to nonblocking mode. Keep the
     // dedicated stdout writer blocking, including for partial writes.
     let rx = UnixStream::from(io::stdin().as_fd().try_clone_to_owned()?);
-    let budget = 32;
+    let budget = 48;
     let input = neurovm::transport::BurstReader::new(rx, Duration::from_micros(budget))?;
-    process(
-        io::BufReader::new(input),
-        io::stdout().lock(),
-        backend,
-        host,
-    )
+    // Receipts are already framed. Write directly to the dedicated socket
+    // without routing each one through stdout's line-buffering layer.
+    let tx = UnixStream::from(io::stdout().as_fd().try_clone_to_owned()?);
+    if !tx.peer_addr()?.is_unnamed() || !tx.local_addr()?.is_unnamed() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected private response socket",
+        ));
+    }
+    process(io::BufReader::new(input), tx, backend, host)
 }
 #[cfg(test)]
 mod tests {
