@@ -226,8 +226,20 @@ impl Resident {
     }
 
     pub fn run(&mut self, source: &str, policy: &Policy) -> Report {
+        self.run_with_reply(source, policy, std::convert::identity)
+    }
+
+    /// Submit a completed receipt before dropping an evicted code image.
+    /// The callback runs synchronously while the cache remains exclusively
+    /// borrowed. Replacement and cleanup finish before this method returns.
+    pub fn run_with_reply<T>(
+        &mut self,
+        source: &str,
+        policy: &Policy,
+        reply: impl FnOnce(Report) -> T,
+    ) -> T {
         if source.len() > Self::KEY_LIMIT {
-            return Engine::new(self.backend).evaluate(source, policy, true, false);
+            return reply(Engine::new(self.backend).evaluate(source, policy, true, false));
         }
         let mut fresh = Engine::new(self.backend);
         let hit = self
@@ -244,6 +256,10 @@ impl Resident {
                 self.scratch = words;
             }
         }
+        // A cold miss already owns the fresh engine alongside the old slots.
+        // Let the peer decode the response while the old RX mapping is freed.
+        // Publish no guest state, and keep no asynchronous cleanup backlog.
+        let result = reply(report);
         if fresh.cached.is_some() {
             if self.entries.len() < Self::SLOTS {
                 self.entries.push(fresh);
@@ -252,6 +268,6 @@ impl Resident {
                 self.next = (self.next + 1) % Self::SLOTS;
             }
         }
-        report
+        result
     }
 }

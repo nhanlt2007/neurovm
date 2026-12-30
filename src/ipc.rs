@@ -33,21 +33,22 @@ fn process(
             ..host.clone()
         };
         let buffered = if n == 0 { &[][..] } else { input.fill_buf()? };
-        let r = if let Some(bytes) = buffered.get(..n) {
+        let reply = |report| {
+            line.clear();
+            writeln!(&mut line, "{}", Receipt(&report)).map_err(io::Error::other)?;
+            output.write_all(line.as_bytes())?;
+            output.flush()
+        };
+        if let Some(bytes) = buffered.get(..n) {
             let src = std::str::from_utf8(bytes).map_err(io::Error::other)?;
-            let r = resident.run(src, &policy);
+            resident.run_with_reply(src, &policy, reply)?;
             input.consume(n);
-            r
         } else {
             source.resize(n, 0);
             input.read_exact(&mut source)?;
             let src = std::str::from_utf8(&source).map_err(io::Error::other)?;
-            resident.run(src, &policy)
-        };
-        line.clear();
-        writeln!(&mut line, "{}", Receipt(&r)).map_err(io::Error::other)?;
-        output.write_all(line.as_bytes())?;
-        output.flush()?;
+            resident.run_with_reply(src, &policy, reply)?;
+        }
     }
     Ok(())
 }

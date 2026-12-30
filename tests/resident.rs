@@ -96,3 +96,30 @@ fn exact_keys_and_fifo_eviction() {
         }
     }
 }
+
+#[test]
+fn synchronous_reply_commits_eviction_even_on_write_error() {
+    for backend in modes() {
+        let mut r = Resident::new(backend);
+        let p = Policy::default();
+        for i in 0..32 {
+            assert!(r.run(&format!("return {i};"), &p).compile_us.is_some());
+        }
+        let mut replies = 0;
+        let status: std::io::Result<()> = r.run_with_reply("return 42;", &p, |report| {
+            replies += 1;
+            assert_eq!(report.outcome, Ok(Some(Value::Int(42))));
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        });
+        assert!(status.is_err());
+        assert_eq!(replies, 1);
+        let denied = Policy {
+            max_fuel: 0,
+            ..Policy::default()
+        };
+        let hit = r.run("return 42;", &denied);
+        assert!(hit.compile_us.is_none());
+        assert_eq!(hit.outcome.err().map(|e| e.reason), Some("FuelExhausted"));
+        assert!(r.run("return 0;", &p).compile_us.is_some());
+    }
+}
