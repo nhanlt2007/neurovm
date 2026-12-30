@@ -52,6 +52,18 @@ fn process(
     Ok(())
 }
 pub fn serve(backend: Backend, host: &Policy) -> io::Result<()> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::{fs::File, io::IsTerminal, os::fd::AsFd};
+        // Redirected pipes carry complete binary frames. Keep the console
+        // on the standard stream path and never take ownership of fd 0/1.
+        let (rx, tx) = (io::stdin(), io::stdout());
+        if !rx.is_terminal() && !tx.is_terminal() {
+            let input = File::from(rx.as_fd().try_clone_to_owned()?);
+            let output = File::from(tx.as_fd().try_clone_to_owned()?);
+            return process(io::BufReader::new(input), output, backend, host);
+        }
+    }
     #[cfg(windows)]
     {
         use std::{fs::File, io::IsTerminal, os::windows::io::AsHandle};

@@ -4,7 +4,7 @@ use super::{
     Bin, DIV, FUEL, Function, INVALID, OOB, OVER, Op, Reg, Result, Type, baseline_exit, fail,
 };
 use dynasmrt::{DynasmApi, DynasmLabelApi, VecAssembler, aarch64::Aarch64Relocation, dynasm};
-type Asm = VecAssembler<Aarch64Relocation>;
+pub(super) type Asm = VecAssembler<Aarch64Relocation>;
 fn off(r: Reg) -> u32 {
     u32::from(r) * 8
 }
@@ -24,17 +24,21 @@ fn literal(a: &mut Asm, value: u64) {
         dynasm!(a; .arch aarch64; movk x6, #(value >> 48) as u32, LSL #48);
     }
 }
-pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
+pub(super) fn assemble(
+    f: &Function,
+    layout: &[(u64, u32)],
+    scratch: &mut super::Assembly,
+) -> Result<Vec<u8>> {
     use Bin::*;
     let n = f.code.len();
-    let mut a = Asm::new_with_capacity(0, 128 + 48 * n, 0, 0, n + 8, 0, 16 + 2 * n);
+    let (mut a, mut labels) = scratch.begin(n);
     let finish = a.new_dynamic_label();
     let empty = a.new_dynamic_label();
     let bounds = a.new_dynamic_label();
     let divzero = a.new_dynamic_label();
     let overflow = a.new_dynamic_label();
     let invalid = a.new_dynamic_label();
-    let labels: Vec<_> = f.code.iter().map(|_| a.new_dynamic_label()).collect();
+    labels.extend(f.code.iter().map(|_| a.new_dynamic_label()));
     // BTI c is a hint on machines without branch target identification.
     dynasm!(a; .arch aarch64; hint #34; ldr x3,[x1]; cbz x2,=>labels[0]);
     for pc in 0..n {
@@ -135,7 +139,7 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
         ; =>overflow; movk x2,#OVER as u32,LSL #32
         ; =>finish; str x3,[x1]; mov x0,x2; ret
     );
-    a.finalize().map_err(fail)
+    scratch.finish(n, a, labels)
 }
 fn compare(a: &mut Asm, op: Bin) -> Result<()> {
     match op {

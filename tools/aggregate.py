@@ -162,7 +162,7 @@ def render(result):
         table.append("| "+" | ".join(row)+" |")
     table += ["", "## Changes and verification", "",
               "The resident baseline JIT can reclaim one wiped, non-executable page on eligible targets. "
-              "Every forced compilation still emits a fresh native image. The verifier reuses "
+              "Every forced compilation still emits a fresh native image. The assembler and verifier reuse "
               "bounded workspace capacity and the Unix client uses fewer clock reads. "
               "Each request still goes through full verification and resource checks.",
               "", "Both builds passed the 42-case checks and MCP tests on each runner. "

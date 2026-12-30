@@ -299,10 +299,52 @@ impl Drop for Pages {
         }
     }
 }
+/// Reuse only the empty label and relocation containers for small leaves.
+/// A failed emission or relocation drops the in-progress assembler.
+#[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+#[derive(Default)]
+struct Assembly {
+    empty: Option<(baseline::Asm, Vec<dynasmrt::DynamicLabel>)>,
+}
+#[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+impl Assembly {
+    const LIMIT: usize = 128;
+    fn begin(&mut self, n: usize) -> (baseline::Asm, Vec<dynasmrt::DynamicLabel>) {
+        if n <= Self::LIMIT
+            && let Some((mut a, labels)) = self.empty.take()
+        {
+            a.reserve_ops(128 + 48 * n);
+            return (a, labels);
+        }
+        (
+            baseline::Asm::new_with_capacity(0, 128 + 48 * n, 0, 0, n + 8, 0, 16 + 2 * n),
+            Vec::with_capacity(n),
+        )
+    }
+    fn finish(
+        &mut self,
+        n: usize,
+        mut a: baseline::Asm,
+        mut labels: Vec<dynasmrt::DynamicLabel>,
+    ) -> Result<Vec<u8>> {
+        if n > Self::LIMIT {
+            return a.finalize().map_err(fail);
+        }
+        // take resolves all branches, drains relocations, resets the registry,
+        // and transfers ownership of all instruction bytes to this build.
+        let bytes = a.take().map_err(fail)?;
+        labels.clear();
+        self.empty = Some((a, labels));
+        Ok(bytes)
+    }
+}
+
 /// One detached, non-executable page per resident. No function pointer or
 /// compiled image survives retirement. Linux ARM64 keeps the BTI provider.
 #[derive(Default)]
 pub(crate) struct Spare {
+    #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+    assembly: Assembly,
     #[cfg(not(all(target_arch = "aarch64", target_os = "linux")))]
     writable: Option<Pages>,
 }
@@ -411,7 +453,7 @@ impl Native {
         let mut pending = Vec::with_capacity(p.functions().len());
         for (id, f) in p.functions().iter().enumerate() {
             let (arrays, words) = code.native_layout(id);
-            let bytes = baseline::assemble(f, arrays)?;
+            let bytes = baseline::assemble(f, arrays, &mut spare.assembly)?;
             if bytes.is_empty() {
                 return Err(fail("empty native function"));
             }
@@ -557,6 +599,25 @@ impl Native {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+    fn empty_assembler_matches_fresh_emission() -> Result<()> {
+        let mut scratch = Assembly::default();
+        for i in [1, 2, 6, 45, 8, 3, 60, 4, 1] {
+            let src = format!(
+                "let x=0;{}if x>1{{return 77/x;}}return 1;",
+                "x=x+1;".repeat(i)
+            );
+            let ir = crate::frontend::parse(&src)?;
+            crate::verifier::verify(&ir, &crate::Policy::default(), &mut None)?;
+            let f = &ir.functions()[0];
+            let expected = baseline::assemble(f, &[], &mut Assembly::default())?;
+            let actual = baseline::assemble(f, &[], &mut scratch)?;
+            assert_eq!(actual, expected);
+        }
+        Ok(())
+    }
 
     #[test]
     #[cfg(not(all(target_arch = "aarch64", target_os = "linux")))]

@@ -5,21 +5,25 @@ use super::{
     Bin, DIV, FUEL, Function, INVALID, OOB, OVER, Op, Reg, Result, Type, baseline_exit, fail,
 };
 use dynasmrt::{DynasmApi, DynasmLabelApi, VecAssembler, dynasm, x64::X64Relocation};
-type Asm = VecAssembler<X64Relocation>;
+pub(super) type Asm = VecAssembler<X64Relocation>;
 fn off(r: Reg) -> i32 {
     i32::from(r) * 8
 }
-pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
+pub(super) fn assemble(
+    f: &Function,
+    layout: &[(u64, u32)],
+    scratch: &mut super::Assembly,
+) -> Result<Vec<u8>> {
     use Bin::*;
     let n = f.code.len();
-    let mut a = Asm::new_with_capacity(0, 128 + 48 * n, 0, 0, n + 8, 0, 16 + 2 * n);
+    let (mut a, mut labels) = scratch.begin(n);
     let finish = a.new_dynamic_label();
     let empty = a.new_dynamic_label();
     let bounds = a.new_dynamic_label();
     let divzero = a.new_dynamic_label();
     let overflow = a.new_dynamic_label();
     let error = a.new_dynamic_label();
-    let labels: Vec<_> = f.code.iter().map(|_| a.new_dynamic_label()).collect();
+    labels.extend(f.code.iter().map(|_| a.new_dynamic_label()));
     // ENDBR64 (also a no-op on CPUs without CET).
     dynasm!(a; .arch x64; .bytes [0xf3,0x0f,0x1e,0xfa]);
     #[cfg(windows)]
@@ -128,7 +132,7 @@ pub(super) fn assemble(f: &Function, layout: &[(u64, u32)]) -> Result<Vec<u8>> {
         ; =>error; or r8,rax
         ; =>finish; mov [r11],r10; mov rax,r8; ret
     );
-    a.finalize().map_err(fail)
+    scratch.finish(n, a, labels)
 }
 fn compare(a: &mut Asm, op: Bin, float: bool) -> Result<()> {
     match op {
