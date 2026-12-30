@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       - run: rustup override set stable
       - run: rustc -Vv
@@ -28,6 +29,10 @@ jobs:
       - run: cargo test --workspace --frozen
       - run: cargo test --workspace --no-default-features --frozen
       - run: cargo test --workspace --release --frozen
+      - name: Compile pinned v0.8.0 comparison with the same toolchain
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then python tools/build_control.py; else python3 tools/build_control.py; fi
       - run: cargo build --release --frozen
       - run: cargo build --release --no-default-features --target-dir target/lite --frozen
       - run: cargo run --release --frozen -- bench

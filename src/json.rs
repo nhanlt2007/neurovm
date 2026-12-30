@@ -1,27 +1,40 @@
 //! Bounded JSON decoder. Retain exact number spellings to round-trip RPC IDs.
-use std::{borrow::Cow, collections::BTreeMap, fmt::Write};
-pub fn quote(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            '\0'..='\u{1f}' => {
-                let _ = write!(out, "\\u{:04x}", c as u32);
+use std::{
+    borrow::Cow,
+    fmt::{self, Write},
+};
+
+pub struct Quoted<'a>(pub &'a str);
+impl fmt::Display for Quoted<'_> {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_char('"')?;
+        let mut start = 0;
+        for (i, b) in self.0.bytes().enumerate() {
+            if b >= 32 && b != b'"' && b != b'\\' {
+                continue;
             }
-            _ => out.push(c),
+            // Escape markers are ASCII, so both offsets are UTF-8 boundaries.
+            out.write_str(&self.0[start..i])?;
+            match b {
+                b'"' => out.write_str("\\\"")?,
+                b'\\' => out.write_str("\\\\")?,
+                b'\n' => out.write_str("\\n")?,
+                b'\r' => out.write_str("\\r")?,
+                b'\t' => out.write_str("\\t")?,
+                _ => write!(out, "\\u{b:04x}")?,
+            }
+            start = i + 1;
         }
+        out.write_str(&self.0[start..])?;
+        out.write_char('"')
     }
-    out.push('"');
-    out
+}
+pub fn quote(s: &str) -> String {
+    Quoted(s).to_string()
 }
 #[derive(Debug)]
 pub enum Json<'a> {
-    Obj(BTreeMap<Cow<'a, str>, Json<'a>>),
+    Obj(Vec<(Cow<'a, str>, Json<'a>)>),
     Str(Cow<'a, str>),
     Num(&'a str),
     Bool(bool),
@@ -31,7 +44,7 @@ pub enum Json<'a> {
 impl<'a> Json<'a> {
     pub fn get(&self, key: &str) -> Option<&Self> {
         if let Self::Obj(m) = self {
-            m.get(key)
+            m.iter().find(|(k, _)| k == key).map(|(_, v)| v)
         } else {
             None
         }
@@ -141,9 +154,11 @@ impl<'a> Parser<'a> {
         }
         self.ws();
         if self.take("{") {
-            let mut m = BTreeMap::new();
+            let mut m = Vec::new();
             self.ws();
             if !self.take("}") {
+                // Reserve once for common receipts. Do not reserve for empty objects.
+                m.reserve_exact(if depth == 0 { 12 } else { 5 });
                 loop {
                     self.ws();
                     let key = self.string()?;
@@ -151,9 +166,7 @@ impl<'a> Parser<'a> {
                     if !self.take(":") {
                         return None;
                     }
-                    if m.insert(key, self.value(depth + 1)?).is_some() {
-                        return None;
-                    }
+                    m.push((key, self.value(depth + 1)?));
                     self.ws();
                     if self.take("}") {
                         break;
@@ -162,6 +175,20 @@ impl<'a> Parser<'a> {
                         return None;
                     }
                 }
+            }
+            // Large untrusted maps must never incur quadratic duplicate checks.
+            // Compare decoded strings, including escaped spellings of the same key.
+            if m.len() > 12 {
+                m.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+                if m.windows(2).any(|w| w[0].0 == w[1].0) {
+                    return None;
+                }
+            } else if m
+                .iter()
+                .enumerate()
+                .any(|(i, (k, _))| m[..i].iter().any(|(other, _)| other == k))
+            {
+                return None;
             }
             Some(Json::Obj(m))
         } else if self.take("[") {
@@ -244,6 +271,19 @@ mod tests {
         assert!(matches!(parse("\"\\ud83d\\ude00\""),Some(Json::Str(s)) if s=="😀"));
     }
 
+    #[test]
+    fn large_map_duplicate_escape() {
+        let fields = (0..128)
+            .map(|n| format!(r#""k{n}":{n}"#))
+            .collect::<Vec<_>>()
+            .join(",");
+        let doc = format!("{{{fields}}}");
+        assert!(matches!(
+            parse(&doc).as_ref().and_then(|v| v.get("k42")),
+            Some(Json::Num("42"))
+        ));
+        assert!(parse(&format!(r#"{{{fields},"\u006b42":false}}"#)).is_none());
+    }
     #[test]
     fn bounded_input_and_strings() {
         assert!(parse(&format!("[{}0]", "0,".repeat(16_384))).is_none());

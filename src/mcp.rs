@@ -31,8 +31,8 @@ fn tool(params: &Json, cancel: &AtomicBool) -> Option<String> {
     let args = params.get("arguments")?;
     let Json::Obj(map) = args else { return None };
     if map
-        .keys()
-        .any(|k| !matches!(k.as_ref(), "source" | "strict_bounded_loops"))
+        .iter()
+        .any(|(k, _)| !matches!(k.as_ref(), "source" | "strict_bounded_loops"))
     {
         return None;
     }

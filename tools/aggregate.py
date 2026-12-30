@@ -7,12 +7,13 @@ import subprocess
 import sys
 import zipfile
 
-from metrics import classify, PHASES, THRESHOLD_US
+from metrics import classify, PHASES, THRESHOLD_US, ROUNDS, stability
+from build_control import BASE
 
 TARGETS = {"ubuntu-latest": "linux-x86_64", "ubuntu-24.04-arm": "linux-aarch64",
            "macos-latest": "macos-aarch64", "macos-15-intel": "macos-x86_64",
            "windows-latest": "windows-x86_64"}
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 
 
 def digest(data):
@@ -71,15 +72,27 @@ def package(folder, target, commit):
                     archive.read("SHA256SUMS").decode().splitlines())}
         assert manifest == {k:digest(archive.read(k)) for k in files}
         assert all(manifest[k] == v for k,v in data["sha256"].items())
-        for key, raw, transport in [
-                ("resident_ipc","ipc_samples","socket_pair" if mac else "pipes"),
-                ("pipe_control","pipe_control","pipes")]:
-            if not mac and key == "pipe_control":
-                continue
-            ipc = data["jit"][key]
-            assert ipc["transport"] == transport
-            data[raw] = json.loads(archive.read(raw+".json"))
-            validate(ipc, data[raw], data["jit"]["payloads"])
+        jit = data["jit"]
+        assert jit["control_commit"] == BASE and len(bytes.fromhex(jit["control_sha256"])) == 32
+        data["ipc_samples"] = json.loads(archive.read("ipc_samples.json"))
+        versions = {"v0.8.0","v"+VERSION}
+        assert set(data["ipc_samples"]) == set(jit["ipc_runs"]) == set(jit["stability"]) == versions
+        for version in versions:
+            reports = jit["ipc_runs"][version]
+            samples = data["ipc_samples"][version]
+            assert len(reports) == len(samples) == ROUNDS
+            for ipc,rows in zip(reports,samples):
+                assert ipc["transport"] == ("socket_pair" if mac else "pipes")
+                assert (ipc["client_worker_cpu_us"] is None) == target.startswith("windows")
+                assert ("sparse_worker_cpu_us" in ipc) == mac
+                assert ipc["launch_to_first_us"] >= rows["initial"][0]["roundtrip_us"]
+                validate(ipc, rows, jit["payloads"])
+            assert jit["stability"][version] == stability(reports)
+        assert jit["resident_ipc"] == jit["ipc_runs"]["v"+VERSION][0]
+        if mac:
+            data["pipe_control"] = json.loads(archive.read("pipe_control.json"))
+            assert jit["pipe_control"]["transport"] == "pipes"
+            validate(jit["pipe_control"],data["pipe_control"],jit["payloads"])
     for report in (data, data["jit"], data["standalone_interpreter"]):
         assert report["source_commit"] == commit and report["version"] == VERSION
         assert not report["debug_assertions"] and report["cases"] == 42
@@ -98,47 +111,59 @@ def package(folder, target, commit):
 def render(result):
     table = ["# NeuroVM v"+VERSION, "",
              f"[Five-platform CI]({result['workflow']}) tested commit `{result['commit']}`.",
-             "", "## End-to-end resident JIT",
-             "", "The client times request encoding through complete JSON decoding. "
-             "All latency columns use µs and show p95 / p99. Both must be strictly below "
-             "100.000 µs to pass. Equality fails. All samples are retained.", "",
-             "| Target | warm_ipc (µs) | Verdict | cold_jit (µs) | Verdict |",
-             "| --- | ---: | --- | ---: | --- |"]
+             "", "## Resident JIT stability", "",
+             "Each cell shows the highest p95 / highest p99 in µs across five fresh workers, "
+             "then the number of rounds that passed. Both percentiles must be strictly "
+             "below 100.000 µs in every round. The timer includes request encoding through "
+             "complete JSON decoding. No slow samples were removed.", "",
+             "| Target | warm_ipc | cold_jit | ≥ 100 µs v0.8.0 → v0.9.0 |",
+             "| --- | ---: | ---: | ---: |"]
+    def count(target):
+        return sum(target[k]["at_or_above_threshold"] for k in PHASES)
     for target, scores in result["summary"].items():
         row = [target]
         for key in PHASES:
             x = scores[key]
-            row += [f"{x['p95_us']:.3f} / {x['p99_us']:.3f}", "PASS" if x["pass"] else "FAIL"]
+            row.append(f"{x['worst_p95_us']:.3f} / {x['worst_p99_us']:.3f} ({x['passed_runs']}/{ROUNDS})")
+        row.append(f"{count(result['control'][target])} → {count(scores)}")
         table.append("| "+" | ".join(row)+" |")
-    table += ["", "Each platform includes 2626 repeated executions and 260 forced compilations "
-              "in the same resident worker. The initial pass and static rejections are separate. "
-              "macOS uses unnamed Unix socket pairs. Linux and Windows use pipes.", ""]
+    table += ["", "Each version has 13130 repeated executions or traps and 1300 forced "
+              "compilations per target. Initial runs and static rejections are retained separately. "
+              "The two versions run alternately on the same machine using their respective "
+              "clients and workers. macOS uses private socket pairs. Linux and Windows use pipes.", ""]
     for k in PHASES:
-        table.append(f"- `{k}` passed on {result['passed_targets'][k]}/5 targets.")
-    table += ["", "## Separate controls", "",
-              "Each fresh CLI sample runs a new process from launch through exit. "
-              "The Mac pipe control runs after the socket benchmark on the same binary. "
-              "Runner scheduling and host load can vary.", "",
-              "| Target | Fresh CLI (µs) | Pipe warm_ipc (µs) | Pipe cold_jit (µs) |",
-              "| --- | ---: | ---: | ---: |"]
+        table.append(f"- `{k}` passed every round on {result['passed_targets'][k]}/5 targets.")
+    for label,key in [("v0.8.0","control"),("v0.9.0","summary")]:
+        table.append(f"- {label} had {sum(map(count,result[key].values()))} of 72150 scored requests at or above 100.000 µs.")
+    table += ["", "## CPU time and separate controls", "",
+              "CPU columns show median µs per run for v0.8.0 → v0.9.0. "
+              "Burst includes the whole client and worker process tree for 4704 requests. "
+              "Sparse measures only the worker for 128 requests spaced by 2 ms on macOS. "
+              "Both include startup and shutdown. These are total CPU costs, including work "
+              "other than polling. Windows uses blocking pipes and has no CPU reading here.", "",
+              "| Target | Burst CPU | Sparse CPU | Fresh CLI p95 / p99 (µs) | Mac pipe warm p95 / p99 (µs) |",
+              "| --- | ---: | ---: | ---: | ---: |"]
     for target, data in result["platforms"].items():
         cli = data["jit"]["cli_repeated"]["wall_us"]
-        row = [target, f"{cli['p95']:.3f} / {cli['p99']:.3f}"]
-        control = data["jit"].get("pipe_control")
-        for key in PHASES:
-            row.append(f"{control[key]['p95_us']:.3f} / {control[key]['p99_us']:.3f}"
-                       if control else "—")
+        row = [target]
+        for key in ("median_client_worker_cpu_us","median_sparse_worker_cpu_us"):
+            row.append(" → ".join(str(result[k][target][key]) for k in ("control","summary"))
+                       if key in result["summary"][target] else "—")
+        row.append(f"{cli['p95']:.3f} / {cli['p99']:.3f}")
+        ctrl = data["jit"].get("pipe_control",{}).get("warm_ipc")
+        row.append(f"{ctrl['p95_us']:.3f} / {ctrl['p99_us']:.3f}" if ctrl else "—")
         table.append("| "+" | ".join(row)+" |")
-    table += ["", "## Verification", "",
-              "Each runner checked both binaries, 42 benchmark programs and MCP framing, deadlines "
-              "and cancellation. The independent mutation suite is outside the score. "
-              "On the 42 programs the expected split was 15 values, 16 static rejections "
-              "and 11 runtime traps. All matched.", "",
-              "The combined JSON includes raw samples, exceedance counts and per-binary SHA-256. "
-              "Check each package against SHA256SUMS. The binaries have no publisher signature "
-              "or notarization. No independent security audit was performed.", "",
-              "[Methodology](https://github.com/nhanlt2007/neurovm/blob/v0.8.0/benchmarks/README.md) "
-              "and [threat model](https://github.com/nhanlt2007/neurovm/blob/v0.8.0/THREAT_MODEL.md)."]
+    table += ["", "## Changes and verification", "",
+              "Unix readers start in blocking mode, arm polling during bursts and return to "
+              "blocking reads after a bounded wait. JSON receipts use fewer temporary strings. "
+              "Each request still goes through full verification and resource checks.",
+              "", "Both builds passed the 42-case checks and MCP tests on each runner. "
+              "Each corpus run matched 15 values, 16 static rejections and 11 runtime traps. "
+              "The combined JSON retains all IPC samples and per-binary SHA-256. "
+              "Runner load can change between rounds. These observations do not guarantee deadlines. "
+              "No independent audit, publisher signature or notarization is implied.", "",
+              "[Methodology](https://github.com/nhanlt2007/neurovm/blob/v0.9.0/benchmarks/README.md) "
+              "and [threat model](https://github.com/nhanlt2007/neurovm/blob/v0.9.0/THREAT_MODEL.md)."]
     return "\n".join(table)+"\n"
 
 
@@ -147,7 +172,8 @@ def main(folder, output, run):
         raise ValueError("use enabled assertions and a numeric run ID")
     commit = subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip()
     result = {"version":VERSION, "commit":commit, "threshold_us":THRESHOLD_US, "unit":"µs",
-              "pass_if":"p95_us < threshold_us and p99_us < threshold_us",
+              "pass_if":"every round has p95_us < threshold_us and p99_us < threshold_us",
+              "rounds":ROUNDS, "control_commit":BASE, "control":{},
               "workflow":f"https://github.com/nhanlt2007/neurovm/actions/runs/{run}",
               "summary":{}, "platforms":{}, "packages":{}}
     paths = []
@@ -156,14 +182,15 @@ def main(folder, output, run):
         paths.append(path)
         result["packages"][path.name] = sha
         result["platforms"][target] = data
-        result["summary"][target] = {k:data["jit"]["resident_ipc"][k] for k in PHASES}
+        result["summary"][target] = data["jit"]["stability"]["v"+VERSION]
+        result["control"][target] = data["jit"]["stability"]["v0.8.0"]
     result["passed_targets"] = {k:sum(row[k]["pass"] for row in result["summary"].values())
                                 for k in PHASES}
     output.mkdir(exist_ok=True,parents=True)
     for path in paths:
         shutil.copyfile(path, output/path.name)
     report = output/f"neurovm-v{VERSION}-benchmarks.json"
-    report.write_text(json.dumps(result,indent=2,allow_nan=False)+"\n",encoding="utf-8")
+    report.write_text(json.dumps(result,separators=(",",":"),allow_nan=False)+"\n",encoding="utf-8")
     checks = {**result["packages"],report.name:digest(report.read_bytes())}
     (output/"SHA256SUMS").write_text("".join(f"{checks[k]}  {k}\n" for k in sorted(checks)))
     assert {p.name for p in output.iterdir()} == set(checks) | {"SHA256SUMS"}

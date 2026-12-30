@@ -1,4 +1,4 @@
-use crate::{json::quote, mcp};
+use crate::{json::Quoted, mcp};
 use neurovm::{Backend, Engine, Policy, Report, vm::Value};
 use std::{
     env,
@@ -14,11 +14,19 @@ pub fn value(v: Value) -> String {
         Value::Bool(b) => b.to_string(),
     }
 }
+// Report times are derived from a monotonic clock at nanosecond precision.
+// Render both scales from the same integer to avoid repeated float formatting.
+fn nanos(us: f64) -> u64 {
+    (us * 1000.0).round() as u64
+}
 struct DurationUs(Option<f64>);
 impl std::fmt::Display for DurationUs {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.0 {
-            Some(v) => write!(f, "{v:.3}"),
+            Some(v) => {
+                let n = nanos(v);
+                write!(f, "{}.{:03}", n / 1000, n % 1000)
+            }
             None => f.write_str("null"),
         }
     }
@@ -52,7 +60,7 @@ impl std::fmt::Display for Receipt<'_> {
                 f,
                 r#"{{"line":{},"reason":{},"register":"#,
                 e.line,
-                quote(e.reason)
+                Quoted(e.reason)
             )?;
             if let Some(reg) = e.register {
                 write!(f, "{reg}")?;
@@ -61,23 +69,25 @@ impl std::fmt::Display for Receipt<'_> {
             }
             f.write_str(r#","abstract_interval":"#)?;
             if let Some(s) = &e.abstract_interval {
-                f.write_str(&quote(s))?;
+                write!(f, "{}", Quoted(s))?;
             } else {
                 f.write_str("null")?;
             }
-            write!(f, r#","detail":{}}}"#, quote(&e.detail))?;
+            write!(f, r#","detail":{}}}"#, Quoted(&e.detail))?;
         } else {
             f.write_str("null")?;
         }
+        let elapsed = nanos(r.elapsed_us);
         write!(
             f,
-            r#","fuel_used":{},"peak_mem_bytes":{},"verify_us":{:.3},"exec_us":{},"elapsed_us":{:.3},"elapsed_ms":{:.6}}}"#,
+            r#","fuel_used":{},"peak_mem_bytes":{},"verify_us":{},"exec_us":{},"elapsed_us":{},"elapsed_ms":{}.{:06}}}"#,
             r.stats.fuel_used,
             r.stats.peak_mem_bytes,
-            r.verify_us,
+            DurationUs(Some(r.verify_us)),
             DurationUs(r.exec_us),
-            r.elapsed_us,
-            r.elapsed_us / 1000.0
+            DurationUs(Some(r.elapsed_us)),
+            elapsed / 1_000_000,
+            elapsed % 1_000_000
         )
     }
 }

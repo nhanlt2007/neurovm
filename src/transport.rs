@@ -11,6 +11,7 @@ use std::{
 pub struct BurstReader {
     stream: UnixStream,
     budget: Duration,
+    polling: bool,
 }
 impl BurstReader {
     pub fn new(stream: UnixStream, budget: Duration) -> io::Result<Self> {
@@ -20,15 +21,38 @@ impl BurstReader {
                 "expected private socket pair",
             ));
         }
-        stream.set_nonblocking(true)?;
+        stream.set_nonblocking(false)?;
         Ok(Self {
             stream,
-            budget: budget.min(Duration::from_micros(160)),
+            budget: budget.min(Duration::from_micros(64)),
+            polling: false,
         })
+    }
+
+    // Start asleep. Sparse senders never arm a spin window. A quick
+    // blocking read identifies a burst without timing the ready path.
+    fn blocking_read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.polling {
+            self.stream.set_nonblocking(false)?;
+            self.polling = false;
+        }
+        let start = Instant::now();
+        let count = self.stream.read(buf)?;
+        if count != 0 && !self.budget.is_zero() && start.elapsed() < Duration::from_millis(1) {
+            self.stream.set_nonblocking(true)?;
+            self.polling = true;
+        }
+        Ok(count)
     }
 }
 impl Read for BurstReader {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        if !self.polling {
+            return self.blocking_read(buf);
+        }
         // Drain ready data with one read. Only start a timer on contention.
         match self.stream.read(buf) {
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
@@ -39,7 +63,7 @@ impl Read for BurstReader {
         // sequence. Check the deadline after each unsuccessful read.
         #[cfg(not(target_arch = "x86_64"))]
         let mut gap_ns = 150;
-        for _ in 0..192 {
+        for _ in 0..96 {
             #[cfg(target_arch = "x86_64")]
             for _ in 0..4 {
                 std::hint::spin_loop();
@@ -63,10 +87,7 @@ impl Read for BurstReader {
                 break;
             }
         }
-        self.stream.set_nonblocking(false)?;
-        let result = self.stream.read(buf);
-        self.stream.set_nonblocking(true)?;
-        result
+        self.blocking_read(buf)
     }
 }
 
@@ -79,7 +100,7 @@ pub fn spawn_pair(
     use std::{os::fd::OwnedFd, process::Stdio};
     let (tx, child_rx) = UnixStream::pair()?;
     let (child_tx, rx) = UnixStream::pair()?;
-    let reader = BurstReader::new(rx, Duration::from_micros(160))?;
+    let reader = BurstReader::new(rx, Duration::from_micros(64))?;
     let child = command
         .arg("--socket-pair")
         .stdin(Stdio::from(OwnedFd::from(child_rx)))
@@ -92,6 +113,28 @@ pub fn spawn_pair(
 mod tests {
     use super::*;
     use std::io::Write;
+    #[test]
+    fn polling_modes_and_partial_reads() -> io::Result<()> {
+        for budget in [Duration::ZERO, Duration::MAX] {
+            let (mut tx, rx) = UnixStream::pair()?;
+            let mut r = BurstReader::new(rx, budget)?;
+            assert!(!r.polling);
+            assert!(r.budget <= Duration::from_micros(64));
+            assert_eq!(r.read(&mut [])?, 0);
+            tx.write_all(b"abcdef")?;
+            let mut bytes = [0; 3];
+            r.read_exact(&mut bytes)?;
+            assert_eq!(&bytes, b"abc");
+            if budget.is_zero() {
+                assert!(!r.polling);
+            }
+            r.read_exact(&mut bytes)?;
+            assert_eq!(&bytes, b"def");
+            drop(tx);
+            assert_eq!(r.read(&mut bytes)?, 0);
+        }
+        Ok(())
+    }
     #[test]
     fn delayed_input_and_eof() -> io::Result<()> {
         let (mut tx, rx) = UnixStream::pair()?;

@@ -11,7 +11,8 @@ import tempfile
 import time
 import zipfile
 
-from metrics import classify, self_test
+from metrics import classify, self_test, stability, ROUNDS
+from build_control import BASE, CONTROL, WORKER
 from check_mcp import check as check_mcp
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,7 +70,7 @@ def percentiles(samples, field):
 
 
 def verify(binary,backend,report,files,expected):
-    assert report["backend"]==backend and report["version"]=="0.8.0"
+    assert report["backend"]==backend and report["version"]=="0.9.0"
     assert report["jit_feature"]==(binary==FULL) and not report["debug_assertions"]
     assert report["cases"]==42 and report["warmups_per_case"]==1 and report["repeats_per_case"]==101
     assert [report[k] for k in ("TP","FP","TN","FN","mismatches","static_rejections","runtime_traps")]==[27,0,15,0,0,16,11]
@@ -144,14 +145,53 @@ def verify(binary,backend,report,files,expected):
     return facts
 
 
-def resident(files, facts, expected, transport):
-    # Use a separate native parent. No Python scheduling or subprocess startup
-    # inside each request, no pipelining, no per-request timer in the server.
-    with tempfile.TemporaryDirectory() as tmp:
-        client = Path(tmp) / ("client.exe" if os.name == "nt" else "client")
-        subprocess.run(["rustc", "--edition=2024", "-O", "-Dwarnings",
-                        str(ROOT/"examples/bench_ipc.rs"), "-o", str(client)], check=True)
-        output = invoke(client, str(FULL), transport, *map(str,files)).splitlines()
+def child_cpu_us():
+    if os.name == "nt":
+        return None
+    import resource
+    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return round(1_000_000 * (usage.ru_utime + usage.ru_stime))
+
+
+def sparse_cpu(binary):
+    # Isolate worker CPU when a synchronous client sends occasional requests.
+    # Keep this separate from the uninterrupted round-trip distribution.
+    import socket
+    import struct
+    src = b"return 7;"
+    frame = struct.pack("<II", len(src), 100000) + src
+    tx, rx = socket.socketpair()
+    out, response = socket.socketpair()
+    with tx, rx, out, response:
+        tx.settimeout(10)
+        response.settimeout(10)
+        start = child_cpu_us()
+        with subprocess.Popen([binary,"ipc","--backend","jit","--socket-pair"],
+                              stdin=rx,stdout=out) as proc:
+            rx.close()
+            out.close()
+            try:
+                with response.makefile("rb") as reader:
+                    for i in range(128):
+                        time.sleep(0.002)
+                        tx.sendall(frame)
+                        r = json.loads(reader.readline(65537))
+                        assert r["result"] == 7 and r["status"] == "executed"
+                        assert (r["compile_us"] is None) == (i > 0)
+                    tx.shutdown(socket.SHUT_WR)
+                    assert not reader.read(1)
+                assert proc.wait(timeout=10) == 0
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+    return child_cpu_us() - start
+
+
+def resident(files, facts, expected, transport, client, worker):
+    # No Python scheduling inside the request window. Only this child tree runs.
+    start = child_cpu_us()
+    output = invoke(client, str(worker), transport, *map(str,files)).splitlines()
+    cpu = child_cpu_us() - start if start is not None else None
     header = json.loads(output[0])
     assert len(output) == 1 + 112 * 42 and header["backend"] == "jit"
     assert header["transport"] == transport
@@ -186,16 +226,52 @@ def resident(files, facts, expected, transport):
     assert report["launch_to_first_us"] >= phases["initial"][0]["roundtrip_us"]
     contract = classify(phases, {i for i,(code,_) in expected.items() if code != 2})
     report.update(contract)
-    return report, json.dumps(phases,separators=(",",":")).encode()
+    report["client_worker_cpu_us"] = cpu
+    return report, phases
+
+
+def measurements(jit, files, facts, expected):
+    transport = "socket_pair" if sys.platform == "darwin" else "pipes"
+    assert invoke(WORKER,"--version") == "neurovm 0.8.0"
+    workers = {"v0.8.0": WORKER, "v0.9.0": FULL}
+    runs = {name: [] for name in workers}
+    samples = {name: [] for name in workers}
+    clients = {}
+    control = None
+    with tempfile.TemporaryDirectory() as tmp:
+        for name,root in zip(workers,(CONTROL,ROOT)):
+            client = Path(tmp) / (name + ("-client.exe" if os.name == "nt" else "-client"))
+            subprocess.run(["rustc","--edition=2024","-O","-Dwarnings",
+                            str(root/"examples/bench_ipc.rs"),"-o",str(client)],check=True)
+            clients[name] = client
+        for i in range(ROUNDS):
+            order = list(workers)
+            if i % 2:
+                order.reverse()
+            for name in order:
+                result, raw = resident(files,facts,expected,transport,clients[name],workers[name])
+                runs[name].append(result)
+                samples[name].append(raw)
+        if transport == "socket_pair":
+            jit["pipe_control"], control = resident(files,facts,expected,"pipes",clients["v0.9.0"],FULL)
+            for i in range(ROUNDS):
+                for name in (list(workers) if i % 2 == 0 else list(reversed(workers))):
+                    runs[name][i]["sparse_worker_cpu_us"] = sparse_cpu(workers[name])
+    jit["control_commit"] = BASE
+    jit["control_sha256"] = sha(WORKER.read_bytes())
+    jit["ipc_runs"] = runs
+    jit["stability"] = {name:stability(rows) for name,rows in runs.items()}
+    jit["resident_ipc"] = runs["v0.9.0"][0]
+    return samples, control
 
 
 def main():
     self_test()
     files=sorted((ROOT/"tests/payloads").glob("*.nvm"))+sorted((ROOT/"tests/edge_cases_v2").glob("*.nvm"))
-    digests={b:sha(b.read_bytes()) for b in [FULL,LITE]}
-    for b in digests:
+    digests={b:sha(b.read_bytes()) for b in [FULL,LITE,WORKER]}
+    for b in (FULL,LITE):
         check_mcp(b)
-        assert invoke(b,"--version")=="neurovm 0.8.0"
+        assert invoke(b,"--version")=="neurovm 0.9.0"
     full=bench(FULL)
     lite=bench(LITE)
     commit = os.environ.get("GITHUB_SHA")
@@ -221,12 +297,7 @@ def main():
                          **{k:percentiles(pooled,k) for k in
                             ("elapsed_us","wall_us","verify_us","compile_us","exec_us")}}
     print("JIT across 10 fresh-process passes",jit["cli_repeated"]["elapsed_us"])
-    # Fixed before measurement. Never select the faster run.
-    transport = "socket_pair" if sys.platform == "darwin" else "pipes"
-    jit["resident_ipc"], samples = resident(files,facts,expected,transport)
-    control = None
-    if transport == "socket_pair":
-        jit["pipe_control"], control = resident(files,facts,expected,"pipes")
+    samples, control = measurements(jit,files,facts,expected)
     assert all(sha(b.read_bytes())==v for b,v in digests.items())
     ext=".exe" if os.name=="nt" else ""
     data={"neurovm"+ext:FULL.read_bytes(),"interpreter/neurovm"+ext:LITE.read_bytes(),
@@ -236,11 +307,11 @@ def main():
     report=json.dumps(full,indent=2,ensure_ascii=True)+"\n"
     (OUT/"eval_report.json").write_text(report,encoding="utf8")
     data["eval_report.json"]=report.encode()
-    data["ipc_samples.json"]=samples
+    data["ipc_samples.json"]=json.dumps(samples,separators=(",",":")).encode()
     if control is not None:
-        data["pipe_control.json"]=control
+        data["pipe_control.json"]=json.dumps(control,separators=(",",":")).encode()
     data["SHA256SUMS"]="".join(f"{sha(v)}  {k}\n" for k,v in data.items()).encode()
-    package=OUT/f"neurovm-v0.8.0-{full['os']}-{full['arch']}.zip"
+    package=OUT/f"neurovm-v0.9.0-{full['os']}-{full['arch']}.zip"
     with zipfile.ZipFile(package,"w") as z:
         for name,value in data.items():
             item=zipfile.ZipInfo(name)

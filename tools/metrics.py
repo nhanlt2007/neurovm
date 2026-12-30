@@ -28,8 +28,46 @@ def classify(phases, executable):
 
 
 def self_test():
+    test_round_gate()
     assert summarize([99999])["pass"]
     assert not summarize([100000])["pass"]
     assert not summarize([1]*98 + [100000, 100001])["pass"]
     tail = summarize([1]*99 + [1000000])
     assert tail["pass"] and tail["at_or_above_threshold"] == 1
+
+
+ROUNDS = 5
+
+
+def stability(runs):
+    """All runs must pass independently. Pool only counts, never percentiles."""
+    if len(runs) != ROUNDS:
+        raise ValueError("incomplete IPC series")
+    result = {}
+    for phase in PHASES:
+        rows = [r[phase] for r in runs]
+        result[phase] = {
+            "n": sum(r["n"] for r in rows),
+            "at_or_above_threshold": sum(r["at_or_above_threshold"] for r in rows),
+            "passed_runs": sum(r["pass"] for r in rows),
+            "pass": all(r["pass"] for r in rows),
+            **{f"worst_p{k}_us": max(r[f"p{k}_us"] for r in rows) for k in (95,99)},
+        }
+    for key in ("client_worker_cpu_us","sparse_worker_cpu_us"):
+        values = [r.get(key) for r in runs]
+        if any(v is not None for v in values):
+            if any(type(v) is not int or v <= 0 for v in values):
+                raise ValueError("incomplete CPU data")
+            result["median_"+key] = sorted(values)[ROUNDS//2]
+    return result
+
+
+def test_round_gate():
+    good = {k: summarize([99999]) for k in PHASES}
+    bad = dict(good, cold_jit=summarize([100000]))
+    rows = [good] * (ROUNDS-1) + [bad]
+    result = stability(rows)
+    assert result["warm_ipc"]["pass"] and not result["cold_jit"]["pass"]
+    assert result["cold_jit"]["passed_runs"] == ROUNDS-1
+    assert result["cold_jit"]["worst_p99_us"] == 100
+    assert result["cold_jit"]["at_or_above_threshold"] == 1

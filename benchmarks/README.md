@@ -44,6 +44,8 @@ The release checker preserves the original first pass for comparison. It also la
 Run from the repository root on a 64-bit target with Rust 1.98+ and Python 3.10+ for the independent release check. On Windows add `.exe` to both executable paths.
 
 ```sh
+cargo fetch --locked
+python3 tools/build_control.py
 cargo build --release --locked
 cargo build --release --locked --no-default-features --target-dir target/lite
 python3 tools/check_release.py target/release/neurovm target/lite/release/neurovm target/distribution
@@ -68,6 +70,8 @@ Use `executed_us` for the JIT round-trip goal. It includes 15 successes and 11 r
 Reproduce the release checks from the repository root with Rust and Python 3 installed. On Windows add `.exe` to both binary paths.
 
 ```sh
+cargo fetch --locked
+python3 tools/build_control.py
 cargo build --release --locked
 cargo build --release --locked --no-default-features --target-dir target/lite
 python3 tools/check_release.py target/release/neurovm target/lite/release/neurovm target/distribution
@@ -92,10 +96,19 @@ Use a decimal point and no thousands separator. The release tables show microsec
 | `initial` | First pass including startup overlap | Reported separately |
 | `cli_repeated.wall_us` | 260 new processes | Parent launch through exit |
 
-The two scored keys are under `jit.resident_ipc` and in the combined report's `summary`. The old `warm` and `unique` phase arrays remain in the raw sample files. They include static rejections for independent review. The 16 static rejections per pass contribute to `all_us` only. The inner `compile_us` timer excludes transport and execution. Every forced compilation requires a non-null compiler timer. CLI and IPC launch times are outside the resident score.
+In v0.8.0 the two scored keys are under `jit.resident_ipc` and in the combined report's `summary`. The old `warm` and `unique` phase arrays remain in the raw sample files. They include static rejections for independent review. The 16 static rejections per pass contribute to `all_us` only. The inner `compile_us` timer excludes transport and execution. Every forced compilation requires a non-null compiler timer. CLI and IPC launch times are outside the resident score.
 
 In v0.7.0 the combined JSON lacked an explicit `threshold_us`. Its top-level `warm_below_100us` described in-process engine samples. Recomputing the original IPC distributions gives 3/5 passes for warm IPC and 2/5 for fresh compilation. The old release used milliseconds for launch and CLI wall time. README measurements were local. See [the reconciliation](v0.7.0-audit.md).
 
 Use `python3 tools/aggregate.py DOWNLOAD_DIR DIST_DIR RUN_ID` on the checked-out tested commit with the five unmodified release artifacts from that run. Redirect stdout to a Markdown file outside DIST_DIR. The tool checks the commit recorded in both builds, manifests, raw samples and nearest ranks and generates the release JSON and tables together. The local report has a null source commit when built outside Actions. A successful test job certifies the checks, independently of latency results.
 
 The [mutation corpus](../tests/corpus) and [generated tests](../tests/generated.rs) run separately from the 42-case score. The fixed seed covers 128 input families with array indexes, conditional division and three fuel budgets per family. The [stdio checks](../tools/check_mcp.py) use both production builds and include malformed frames, partial writes, timeout, cancellation, late notification and shutdown.
+
+## v0.9.0 paired stability checks
+
+Use a full Git checkout including commit `d4c182a185287bdafb5faf00942e34e081a403bc`. The control builder exports that v0.8.0 tree, builds the worker offline with the same toolchain and keeps its matching client sources. The two versions run in alternating order (AB, BA, AB, BA, AB). Each invocation starts a fresh native client and worker. Each uses the unchanged 42 inputs, first pass, 101 warm passes and 10 unique passes. Both versions must agree with the reference outcomes, fuel and guest memory. The separate Mac pipe control runs once after the paired runs.
+
+- `jit.ipc_runs[version]` contains five round reports. `jit.resident_ipc` preserves the first v0.9.0 round for existing readers. The raw `ipc_samples.json` and combined `platforms[target].ipc_samples` now use version, zero-based round index and phase as successive keys.
+- `jit.stability[version]`, combined `summary` (v0.9.0) and `control` (v0.8.0) report the maximum of each percentile, which may come from different rounds. Any failed round fails that phase on that target. Counts include all observations at or above 100000 ns across the five rounds, with 13130 warm and 1300 forced-compilation samples per version and target. Initial and statically rejected observations are retained separately. A successful CI job records latency misses without treating them as correctness failures.
+- Unix CPU time is the change in child user plus system time from Python's `resource.getrusage(RUSAGE_CHILDREN)` in µs. The burst measurement includes client and worker launch, 4704 round trips, shutdown and client output. The separate Mac sparse measurement covers the worker alone, including launch and shutdown, with 128 requests for `return 7;` each preceded by a 2 ms client sleep. CPU includes execution, formatting and other overhead. The measurement cannot isolate cycles spent polling. Windows uses blocking pipes and has no CPU measurement. No synthetic zeros are inserted.
+- Only five rounds on one hosted machine per target are sampled per workflow. Compare paired counts within that workflow. Load, scheduling and timer resolution can affect the results. A low percentile does not bound worst-case latency.
