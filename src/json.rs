@@ -193,12 +193,18 @@ impl<'a> Parser<'a> {
                 if m.windows(2).any(|w| w[0].0 == w[1].0) {
                     return None;
                 }
-            } else if m
-                .iter()
-                .enumerate()
-                .any(|(i, (k, _))| m[..i].iter().any(|(other, _)| other == k))
-            {
-                return None;
+            } else {
+                // Equal decoded keys always share a bit. A collision is only
+                // a hint to compare full strings, never a reason to reject.
+                let mut seen = 0_u64;
+                for (i, (key, _)) in m.iter().enumerate() {
+                    let lead = usize::from(key.as_bytes().first().copied().unwrap_or(0));
+                    let bit = 1_u64 << ((key.len() ^ lead) & 63);
+                    if seen & bit != 0 && m[..i].iter().any(|(prev, _)| prev == key) {
+                        return None;
+                    }
+                    seen |= bit;
+                }
             }
             Some(Json::Obj(m))
         } else if self.take("[") {
@@ -281,6 +287,22 @@ mod tests {
         assert!(matches!(parse("\"\\ud83d\\ude00\""),Some(Json::Str(s)) if s=="😀"));
     }
 
+    #[test]
+    fn small_map_collisions_and_decoded_duplicates() {
+        let fields = (0..12)
+            .map(|n| format!(r#""key{n:02}":{n}"#))
+            .collect::<Vec<_>>()
+            .join(",");
+        // Twelve distinct keys share a first byte and byte length.
+        assert!(parse(&format!("{{{fields}}}")).is_some());
+        for i in 0..11 {
+            let repeated = fields.replace("key11", &format!(r"k\u0065y{i:02}"));
+            assert!(parse(&format!("{{{repeated}}}")).is_none());
+        }
+        assert!(parse(r#"{"":1,"":2}"#).is_none());
+        assert!(parse(r#"{"🦀":0,"\ud83e\udd80":1}"#).is_none());
+        assert!(parse(r#"{"":1,"\u0000":2,"a":{"":3}}"#).is_some());
+    }
     #[test]
     fn large_map_duplicate_escape() {
         let fields = (0..128)

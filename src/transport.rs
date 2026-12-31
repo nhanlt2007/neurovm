@@ -59,15 +59,12 @@ impl Read for BurstReader {
             other => return other,
         }
         let started = Instant::now();
-        // Sample the clock once per missed read. Space out retries during
-        // a longer wait without a second timer loop between syscalls.
+        // Keep the gap short on x86. Long PAUSE trains can delay a ready
+        // socket and the next deadline check, especially on virtual CPUs.
+        // ARM uses a bounded backoff without an inner clock loop.
         for attempt in 0..144 {
             #[cfg(target_arch = "x86_64")]
-            let hints = match attempt {
-                0..=7 => 4,
-                8..=23 => 8,
-                _ => 16,
-            };
+            let hints = if attempt < 4 { 2 } else { 4 };
             #[cfg(not(target_arch = "x86_64"))]
             let hints = 4 + (2 * attempt).min(24);
             for _ in 0..hints {
