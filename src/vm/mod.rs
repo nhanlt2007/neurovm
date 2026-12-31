@@ -185,12 +185,28 @@ impl Executable {
         p: &Policy,
         s: &mut Stats,
         trace: bool,
-        mut check: impl FnMut() -> Result<()>,
+        check: impl FnMut() -> Result<()>,
     ) -> Result<Value> {
         let mut stack = Vec::new();
+        let mut frame = Frame::new(self, 0, 0, p, 0, 1, s)?;
+        let result = self.dispatch(p, s, trace, check, &mut frame, &mut stack);
+        // A trap inside a callee leaves main at the bottom of the stack.
+        // Keep only its allocation. Frame::new rechecks quotas and zeroes on reuse.
+        let main = stack.first_mut().unwrap_or(&mut frame);
+        main.words.clear();
+        self.scratch = std::mem::take(&mut main.words);
+        result
+    }
+    fn dispatch(
+        &mut self,
+        p: &Policy,
+        s: &mut Stats,
+        trace: bool,
+        mut check: impl FnMut() -> Result<()>,
+        frame: &mut Frame,
+        stack: &mut Vec<Frame>,
+    ) -> Result<Value> {
         let mut used = 0;
-        let mut line = 1;
-        let mut frame = Frame::new(self, 0, 0, p, used, line, s)?;
         let mut cycle: Option<(usize, u64, Vec<u64>)> = None;
         loop {
             check()?;
@@ -217,7 +233,7 @@ impl Executable {
                 }
             }
             let pc = frame.pc;
-            line = f.lines[pc];
+            let line = f.lines[pc];
             let Word(op, d, x, y) = f.code[pc];
             let (d, x, y) = (d as usize, x as usize, y as usize);
             let fail = |reason| Error::new(line, reason, format!("function {} pc {pc}", frame.id));
@@ -312,8 +328,7 @@ impl Executable {
                     stack
                         .try_reserve(1)
                         .map_err(|_| fail("MemoryQuotaExceeded"))?;
-                    stack.push(frame);
-                    frame = next;
+                    stack.push(std::mem::replace(frame, next));
                 }
                 Code::Sin if p.allow_sin => {
                     let value = f64::from_bits(r[x]).sin();
@@ -329,9 +344,8 @@ impl Executable {
                     if let Some(mut prev) = stack.pop() {
                         used -= prev.bytes(self);
                         prev.words[frame.dest] = v;
-                        frame = prev;
+                        *frame = prev;
                     } else {
-                        self.scratch = frame.words;
                         return Ok(match f.ret {
                             Type::Float => Value::Float(f64::from_bits(v)),
                             Type::Bool => Value::Bool(v != 0),

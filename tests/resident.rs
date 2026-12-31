@@ -181,3 +181,40 @@ fn parser_reuse_does_not_carry_names_types_or_policy() {
         }
     }
 }
+
+#[test]
+fn nested_trap_preserves_fresh_frame_semantics() {
+    for backend in modes() {
+        let mut resident = Resident::new(backend);
+        let source = "fn spin()->i64{while true{}return 0;}let a=array(64);a[7]=123;return spin();";
+        let read = "let a=array(64);return a[7];";
+        let normal = Policy::default();
+        let small = Policy {
+            max_bytes: 128,
+            ..Policy::default()
+        };
+        let limited = Policy {
+            max_fuel: 128,
+            ..Policy::default()
+        };
+        for _ in 0..3 {
+            let trapped = resident.run(source, &limited);
+            assert_eq!(
+                trapped.outcome.err().map(|e| e.reason),
+                Some("FuelExhausted")
+            );
+            assert_eq!(trapped.stats.fuel_used, limited.max_fuel);
+            assert!(trapped.stats.peak_mem_bytes > 64 * 8 + 80);
+            let denied = resident.run(read, &small);
+            assert_eq!(
+                denied.outcome.err().map(|e| e.reason),
+                Some("MemoryQuotaExceeded")
+            );
+            let fresh = resident.run(read, &normal);
+            assert_eq!(fresh.outcome, Ok(Some(Value::Int(0))));
+            let expected = Engine::new(Backend::Interpreter).evaluate(read, &normal, true, false);
+            assert_eq!(fresh.stats.fuel_used, expected.stats.fuel_used);
+            assert_eq!(fresh.stats.peak_mem_bytes, expected.stats.peak_mem_bytes);
+        }
+    }
+}

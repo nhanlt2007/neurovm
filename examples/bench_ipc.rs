@@ -56,6 +56,7 @@ fn measure(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut packet = Vec::with_capacity(2048);
     let mut results = Vec::with_capacity(42 * 112);
+    let mut receipts = String::with_capacity(42 * 112 * 320);
     let mut line = String::with_capacity(512);
     let mut reader = BufReader::new(rx);
     let mut first = 0;
@@ -112,7 +113,8 @@ fn measure(
             if results.is_empty() {
                 first = launched.elapsed().as_nanos()
             }
-            results.push((ns, raw.to_owned()));
+            receipts.push_str(raw);
+            results.push((ns, receipts.len()));
             if let Some(n) = count {
                 reader.consume(n);
             }
@@ -130,7 +132,12 @@ fn measure(
         "{{\"transport\":\"{transport}\",\"backend\":{},\"launch_to_first_ns\":{first}}}",
         json::quote("jit")
     )?;
-    for (ns, line) in results {
+    let mut offset = 0;
+    for (ns, end) in results {
+        let line = receipts
+            .get(offset..end)
+            .ok_or("invalid receipt boundary")?;
+        offset = end;
         write!(out, "{ns} {line}")?;
     }
     out.flush()?;
