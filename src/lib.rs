@@ -155,16 +155,25 @@ impl Engine {
                 Ok(())
             }
         };
-        let checked = check().and_then(|()| frontend::parse(src)).and_then(|ir| {
-            check()?;
-            if let Some(s) = scratch.as_deref_mut() {
-                verifier::verify_with(&ir, p, &mut trace, &mut s.verification)?;
-            } else {
-                verifier::verify(&ir, p, &mut trace)?;
-            }
-            check()?;
-            Ok(ir)
-        });
+        let checked = check()
+            .and_then(|()| match scratch.as_deref_mut() {
+                Some(s) => frontend::parse_with(src, &mut s.parser),
+                None => frontend::parse(src),
+            })
+            .and_then(|ir| {
+                check()?;
+                if let Some(s) = scratch.as_deref_mut() {
+                    if let Err(err) = verifier::verify_with(&ir, p, &mut trace, &mut s.verification)
+                    {
+                        s.parser.recycle(ir);
+                        return Err(err);
+                    }
+                } else {
+                    verifier::verify(&ir, p, &mut trace)?;
+                }
+                check()?;
+                Ok(ir)
+            });
         let verify_us = start.elapsed().as_secs_f64() * 1e6;
         let mut exec_us = None;
         let mut compile_us = None;
@@ -177,6 +186,9 @@ impl Engine {
                 let code = self.lower(&ir, inspect, scratch.as_deref_mut());
                 compile_us = Some(now.elapsed().as_secs_f64() * 1e6);
                 self.cached = Some((src.to_owned(), inspect, code?));
+            }
+            if let Some(s) = scratch.as_deref_mut() {
+                s.parser.recycle(ir);
             }
             let (_, _, code) = self
                 .cached
@@ -222,6 +234,7 @@ pub fn evaluate_cancellable(src: &str, p: &Policy, execute: bool, cancel: &Atomi
 struct ResidentScratch {
     words: Vec<u64>,
     verification: verifier::Workspace,
+    parser: frontend::Buffers,
     #[cfg(feature = "jit")]
     page: jit::Spare,
 }

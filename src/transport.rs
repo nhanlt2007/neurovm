@@ -63,9 +63,13 @@ impl Read for BurstReader {
         // a longer wait without a second timer loop between syscalls.
         for attempt in 0..144 {
             #[cfg(target_arch = "x86_64")]
-            let hints = if attempt < 12 { 4 } else { 8 };
+            let hints = match attempt {
+                0..=7 => 4,
+                8..=23 => 8,
+                _ => 16,
+            };
             #[cfg(not(target_arch = "x86_64"))]
-            let hints = 4 + attempt.min(12);
+            let hints = 4 + (2 * attempt).min(24);
             for _ in 0..hints {
                 std::hint::spin_loop();
             }

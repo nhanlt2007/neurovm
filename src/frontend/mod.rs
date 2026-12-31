@@ -67,14 +67,48 @@ fn function(name: &str) -> Function {
         counted: vec![],
     }
 }
+/// Retain only the cleared vectors of a small main function. Named functions,
+/// parser scopes, lexer state and the previous signature never carry over.
+#[derive(Default)]
+pub(crate) struct Buffers(Vec<Function>);
+impl Buffers {
+    pub(crate) fn recycle(&mut self, mut program: Program) {
+        let functions = &mut program.functions;
+        if functions.capacity() > 8 {
+            return;
+        }
+        functions.truncate(1);
+        let Some(main) = functions.first_mut() else {
+            return;
+        };
+        if main.code.capacity() > 256 || main.types.capacity() > 256 || main.counted.capacity() > 64
+        {
+            return;
+        }
+        main.code.clear();
+        main.types.clear();
+        main.counted.clear();
+        main.array_words = 0;
+        main.params = 0;
+        main.ret = Int;
+        self.0 = program.functions;
+    }
+}
 pub fn parse(source: &str) -> Result<Program> {
+    parse_with(source, &mut Buffers::default())
+}
+pub(crate) fn parse_with(source: &str, buffers: &mut Buffers) -> Result<Program> {
     let mut lexer = lexer::Lexer::new(source)?;
     let mut p = Parser {
         token: lexer.next(),
         lexer,
         depth: 0,
         main_type: None,
-        functions: vec![function("main")],
+        functions: if buffers.0.is_empty() {
+            vec![function("main")]
+        } else {
+            std::mem::take(&mut buffers.0)
+        },
         id: 0,
         scopes: vec![Scope::new()],
     };

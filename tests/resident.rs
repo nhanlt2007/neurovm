@@ -153,3 +153,31 @@ fn repeated_evictions_match_fresh_interpreter() {
         }
     }
 }
+
+#[test]
+fn parser_reuse_does_not_carry_names_types_or_policy() {
+    for backend in modes() {
+        let mut resident = Resident::new(backend);
+        let policy = Policy::default();
+        for _ in 0..3 {
+            for source in [
+                "fn named()->i64{return 4;}let x=array(8);for i in 0..8{x[i]=i;}return named();",
+                "return named();",
+                "return 2.5;",
+                "return 1/0;",
+                "return true;",
+                "let broken=;",
+                "return x[2];",
+                "if false{return cap_call(\"fs.read\",1);}return 1;",
+                "let x=array(3);return x[0];",
+            ] {
+                let actual = resident.run(source, &policy);
+                let fresh =
+                    Engine::new(Backend::Interpreter).evaluate(source, &policy, true, false);
+                assert_eq!(actual.outcome, fresh.outcome);
+                assert_eq!(actual.stats.fuel_used, fresh.stats.fuel_used);
+                assert_eq!(actual.stats.peak_mem_bytes, fresh.stats.peak_mem_bytes);
+            }
+        }
+    }
+}
