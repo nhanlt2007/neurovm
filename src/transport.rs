@@ -12,7 +12,49 @@ pub struct BurstReader {
     stream: UnixStream,
     budget: Duration,
     polling: bool,
+    backoff: Backoff,
 }
+// A slow peer should not keep both sides active for a full window on
+// every request. State is per reader and never changes the wire protocol.
+#[derive(Default)]
+struct Backoff {
+    missed: bool,
+    blocking_left: u8,
+    sleep_left: Duration,
+}
+
+impl Backoff {
+    fn window(&self, budget: Duration) -> Duration {
+        if self.missed { budget / 4 } else { budget }
+    }
+    fn exhausted(&mut self) {
+        if self.missed {
+            self.blocking_left = 8;
+            self.sleep_left = Duration::from_micros(96);
+        }
+        self.missed = true;
+    }
+    fn after_blocking(&mut self, elapsed: Duration) -> bool {
+        if elapsed >= Duration::from_micros(500) {
+            *self = Self::default();
+            return false;
+        }
+        if self.blocking_left != 0 {
+            self.blocking_left -= 1;
+            // Cap accumulated blocking time too. A single slow handoff
+            // must not force seven more context switches on a busy peer.
+            self.sleep_left = self.sleep_left.saturating_sub(elapsed);
+            if self.blocking_left == 0 || self.sleep_left.is_zero() {
+                self.blocking_left = 0;
+                self.missed = false;
+                return true;
+            }
+            return false;
+        }
+        true
+    }
+}
+
 impl BurstReader {
     pub fn new(stream: UnixStream, budget: Duration) -> io::Result<Self> {
         if !stream.peer_addr()?.is_unnamed() || !stream.local_addr()?.is_unnamed() {
@@ -26,6 +68,7 @@ impl BurstReader {
             stream,
             budget: budget.min(Duration::from_micros(112)),
             polling: false,
+            backoff: Backoff::default(),
         })
     }
 
@@ -36,9 +79,12 @@ impl BurstReader {
             self.stream.set_nonblocking(false)?;
             self.polling = false;
         }
+        if self.budget.is_zero() {
+            return self.stream.read(buf);
+        }
         let start = Instant::now();
         let count = self.stream.read(buf)?;
-        if count != 0 && !self.budget.is_zero() && start.elapsed() < Duration::from_micros(500) {
+        if count != 0 && self.backoff.after_blocking(start.elapsed()) {
             self.stream.set_nonblocking(true)?;
             self.polling = true;
         }
@@ -56,8 +102,12 @@ impl Read for BurstReader {
         // Drain ready data with one read. Only start a timer on contention.
         match self.stream.read(buf) {
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
-            other => return other,
+            other => {
+                self.backoff.missed = false;
+                return other;
+            }
         }
+        let window = self.backoff.window(self.budget);
         let started = Instant::now();
         // Keep the gap short on x86. Long PAUSE trains can delay a ready
         // socket and the next deadline check, especially on virtual CPUs.
@@ -72,12 +122,16 @@ impl Read for BurstReader {
             }
             match self.stream.read(buf) {
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
-                other => return other,
+                other => {
+                    self.backoff.missed = false;
+                    return other;
+                }
             }
-            if started.elapsed() >= self.budget {
+            if started.elapsed() >= window {
                 break;
             }
         }
+        self.backoff.exhausted();
         self.blocking_read(buf)
     }
 }
@@ -106,6 +160,42 @@ pub fn spawn_pair(
 mod tests {
     use super::*;
     use std::io::Write;
+    #[test]
+    fn exhausted_windows_bound_polling_and_recover() {
+        let mut state = Backoff::default();
+        let full = Duration::from_micros(112);
+        let quick = Duration::from_micros(10);
+        assert_eq!(state.window(full), full);
+        state.exhausted();
+        assert!(state.after_blocking(quick));
+        assert_eq!(state.window(full), full / 4);
+        state.exhausted();
+        for _ in 0..7 {
+            assert!(!state.after_blocking(quick));
+        }
+        assert!(state.after_blocking(quick));
+        assert_eq!(state.window(full), full);
+        state.exhausted();
+        assert!(!state.after_blocking(Duration::from_micros(500)));
+        assert_eq!(state.window(full), full);
+    }
+    #[test]
+    fn slow_handoffs_shorten_the_blocking_period() {
+        let mut state = Backoff::default();
+        let full = Duration::from_micros(48);
+        for delay in [96, 120, 499] {
+            state.exhausted();
+            state.exhausted();
+            assert!(state.after_blocking(Duration::from_micros(delay)));
+            assert_eq!(state.window(full), full);
+            assert_eq!(state.blocking_left, 0);
+        }
+        state.exhausted();
+        state.exhausted();
+        assert!(!state.after_blocking(Duration::from_micros(95)));
+        assert!(state.after_blocking(Duration::from_micros(1)));
+        assert_eq!(state.window(full), full);
+    }
     #[test]
     fn polling_modes_and_partial_reads() -> io::Result<()> {
         for budget in [Duration::ZERO, Duration::MAX] {

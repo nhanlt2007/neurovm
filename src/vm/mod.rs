@@ -30,22 +30,28 @@ struct Chunk {
     params: usize,
     ret: Type,
 }
-pub(crate) fn layout(f: &Function) -> (Vec<(u64, u32)>, u64, u64) {
+// One small set of empty vectors, detached from a retired main function.
+// No native pointers, program metadata or policy decisions are cached here.
+#[derive(Default)]
+pub(crate) struct Lowering {
+    code: Vec<Word>,
+    pool: Vec<u64>,
+    lines: Vec<usize>,
+    arrays: Vec<(u64, u32)>,
+}
+
+fn layout(f: &Function, arrays: &mut Vec<(u64, u32)>) -> (u64, u64) {
     let mut words = f.types.len() as u64;
     // No array instruction is structurally valid without an array register.
     if !f.types.iter().any(|t| matches!(t, Type::Array(_))) {
-        return (Vec::new(), words, words);
+        return (words, words);
     }
-    let arrays = f
-        .types
-        .iter()
-        .map(|t| {
-            let base = words;
-            let n = if let Type::Array(n) = t { *n } else { 0 };
-            words += u64::from(n);
-            (base, n)
-        })
-        .collect();
+    arrays.extend(f.types.iter().map(|t| {
+        let base = words;
+        let n = if let Type::Array(n) = t { *n } else { 0 };
+        words += u64::from(n);
+        (base, n)
+    }));
     // Arrays cannot escape via calls, copies or returns. If the whole
     // function lacks an array access, keep the reservation and both charges
     // but never expose or touch the unused tail of the allocation.
@@ -58,58 +64,60 @@ pub(crate) fn layout(f: &Function) -> (Vec<(u64, u32)>, u64, u64) {
     } else {
         f.types.len() as u64
     };
-    (arrays, words, initialized)
+    (words, initialized)
 }
-impl From<&Function> for Chunk {
-    fn from(f: &Function) -> Self {
-        let mut pool = Vec::with_capacity(f.types.len().min(64));
-        let (arrays, words, initialized) = layout(f);
-        let code = f
-            .code
-            .iter()
-            .enumerate()
-            .map(|(pc, i)| match i.op {
-                Op::Const(d, x) => {
-                    pool.push(x);
-                    Word(Code::Const, d, (pool.len() - 1) as Reg, 0)
-                }
-                Op::Copy(d, x) => Word(Code::Copy, d, x, 0),
-                Op::Binary(d, b, x, y) => Word(
-                    if f.types[x as usize] == Type::Float {
-                        Code::Real(b)
-                    } else {
-                        Code::Binary(b)
-                    },
-                    d,
-                    x,
-                    y,
-                ),
-                Op::Array(d) => Word(Code::Zero, d, 0, 0),
-                Op::Load(d, a, x) => Word(Code::Load, d, a, x),
-                Op::Store(a, x, v) => Word(Code::Store, a, x, v),
-                Op::Branch(c, t) => Word(Code::Branch, c, t as Reg, 0),
-                Op::Jump(t) if pc == t + 3 && f.counted.contains(&pc) => match f.code[t].op {
-                    Op::Binary(_, Bin::Lt, i, n) => Word(Code::EmptyRange, t as Reg, i, n),
-                    _ => Word(Code::Jump, t as Reg, 0, 0),
+impl Chunk {
+    fn build(f: &Function, storage: Lowering) -> Self {
+        let Lowering {
+            mut code,
+            mut lines,
+            mut pool,
+            mut arrays,
+        } = storage;
+        pool.reserve(f.types.len().min(64));
+        let (words, initialized) = layout(f, &mut arrays);
+        lines.extend(f.code.iter().map(|i| i.line));
+        code.extend(f.code.iter().enumerate().map(|(pc, i)| match i.op {
+            Op::Const(d, x) => {
+                pool.push(x);
+                Word(Code::Const, d, (pool.len() - 1) as Reg, 0)
+            }
+            Op::Copy(d, x) => Word(Code::Copy, d, x, 0),
+            Op::Binary(d, b, x, y) => Word(
+                if f.types[x as usize] == Type::Float {
+                    Code::Real(b)
+                } else {
+                    Code::Binary(b)
                 },
-                Op::Jump(t) => Word(Code::Jump, t as Reg, 0, 0),
-                Op::Call(d, id, a) => Word(Code::Call, d, id, a),
-                Op::Cap(d, ref n, x) => Word(
-                    if n == "math.sin" {
-                        Code::Sin
-                    } else {
-                        Code::Denied
-                    },
-                    d,
-                    x,
-                    0,
-                ),
-                Op::Return(x) => Word(Code::Return, x, 0, 0),
-            })
-            .collect();
+                d,
+                x,
+                y,
+            ),
+            Op::Array(d) => Word(Code::Zero, d, 0, 0),
+            Op::Load(d, a, x) => Word(Code::Load, d, a, x),
+            Op::Store(a, x, v) => Word(Code::Store, a, x, v),
+            Op::Branch(c, t) => Word(Code::Branch, c, t as Reg, 0),
+            Op::Jump(t) if pc == t + 3 && f.counted.contains(&pc) => match f.code[t].op {
+                Op::Binary(_, Bin::Lt, i, n) => Word(Code::EmptyRange, t as Reg, i, n),
+                _ => Word(Code::Jump, t as Reg, 0, 0),
+            },
+            Op::Jump(t) => Word(Code::Jump, t as Reg, 0, 0),
+            Op::Call(d, id, a) => Word(Code::Call, d, id, a),
+            Op::Cap(d, ref n, x) => Word(
+                if n == "math.sin" {
+                    Code::Sin
+                } else {
+                    Code::Denied
+                },
+                d,
+                x,
+                0,
+            ),
+            Op::Return(x) => Word(Code::Return, x, 0, 0),
+        }));
         Self {
             code,
-            lines: f.code.iter().map(|i| i.line).collect(),
+            lines,
             pool,
             arrays,
             words,
@@ -146,8 +154,15 @@ impl Executable {
         self.scratch = words;
     }
     pub(crate) fn lower(p: &Program) -> Self {
+        Self::lower_with(p, &mut Lowering::default())
+    }
+    pub(crate) fn lower_with(p: &Program, storage: &mut Lowering) -> Self {
         Self {
-            chunks: p.functions.iter().map(Chunk::from).collect(),
+            chunks: p
+                .functions
+                .iter()
+                .map(|f| Chunk::build(f, std::mem::take(storage)))
+                .collect(),
             scratch: vec![],
             #[cfg(feature = "jit")]
             native: None,
@@ -158,10 +173,31 @@ impl Executable {
         let f = &self.chunks[id];
         (&f.arrays, f.initialized)
     }
-    #[cfg(feature = "jit")]
-    pub(crate) fn retire(mut self, spare: &mut crate::jit::Spare) {
-        if let Some(native) = self.native.take() {
+    pub(crate) fn retire(
+        self,
+        storage: &mut Lowering,
+        #[cfg(feature = "jit")] spare: &mut crate::jit::Spare,
+    ) {
+        #[cfg(feature = "jit")]
+        if let Some(native) = self.native {
             spare.retire(native);
+        }
+        if let Some(mut main) = self.chunks.into_iter().next()
+            && main.code.capacity() <= 256
+            && main.lines.capacity() <= 256
+            && main.pool.capacity() <= 256
+            && main.arrays.capacity() <= 256
+        {
+            main.code.clear();
+            main.lines.clear();
+            main.pool.clear();
+            main.arrays.clear();
+            *storage = Lowering {
+                code: main.code,
+                lines: main.lines,
+                pool: main.pool,
+                arrays: main.arrays,
+            };
         }
     }
     #[cfg(feature = "jit")]
@@ -486,6 +522,37 @@ mod tests {
             eval("return 2.5*2.0;", Policy::default()),
             Ok(Value::Float(5.0))
         );
+    }
+    #[test]
+    fn retired_storage_is_empty_and_bounded() -> Result<()> {
+        let mut storage = Lowering::default();
+        let ir = crate::frontend::parse("let a=array(3);a[1]=7;return a[1];")?;
+        let old = Executable::lower(&ir);
+        let ptr = old.chunks[0].code.as_ptr();
+        old.retire(
+            &mut storage,
+            #[cfg(feature = "jit")]
+            &mut crate::jit::Spare::default(),
+        );
+        assert!(storage.code.is_empty() && storage.lines.is_empty());
+        assert!(storage.arrays.is_empty() && storage.pool.is_empty());
+        let ir = crate::frontend::parse("return 9;")?;
+        let mut new = Executable::lower_with(&ir, &mut storage);
+        assert_eq!(ptr, new.chunks[0].code.as_ptr());
+        assert!(new.chunks[0].arrays.is_empty());
+        assert_eq!(new.chunks[0].pool, [9]);
+        assert_eq!(
+            new.run(&Policy::default(), &mut Stats::default(), false)?,
+            Value::Int(9)
+        );
+        new.chunks[0].lines.reserve(257);
+        new.retire(
+            &mut storage,
+            #[cfg(feature = "jit")]
+            &mut crate::jit::Spare::default(),
+        );
+        assert_eq!(storage.code.capacity(), 0);
+        Ok(())
     }
     #[test]
     fn guards() {

@@ -117,14 +117,17 @@ impl Engine {
         &self,
         ir: &ir::Program,
         _trace: bool,
-        _scratch: Option<&mut ResidentScratch>,
+        mut scratch: Option<&mut ResidentScratch>,
     ) -> Result<vm::Executable> {
-        let code = vm::Executable::lower(ir);
+        let code = match scratch.as_mut() {
+            Some(s) => vm::Executable::lower_with(ir, &mut s.lowering),
+            None => vm::Executable::lower(ir),
+        };
         #[cfg(feature = "jit")]
         if self.backend != Backend::Interpreter {
             let mut code = code;
             let mut empty = jit::Spare::default();
-            let page = match _scratch {
+            let page = match scratch {
                 Some(s) => &mut s.page,
                 None => &mut empty,
             };
@@ -234,6 +237,7 @@ pub fn evaluate_cancellable(src: &str, p: &Policy, execute: bool, cancel: &Atomi
 struct ResidentScratch {
     words: Vec<u64>,
     verification: verifier::Workspace,
+    lowering: vm::Lowering,
     parser: frontend::Buffers,
     #[cfg(feature = "jit")]
     page: jit::Spare,
@@ -300,12 +304,13 @@ impl Resident {
                 self.entries.push(fresh);
             } else {
                 let old = std::mem::replace(&mut self.entries[self.next], fresh);
-                #[cfg(feature = "jit")]
                 if let Some((_, _, code)) = old.cached {
-                    code.retire(&mut self.scratch.page);
+                    code.retire(
+                        &mut self.scratch.lowering,
+                        #[cfg(feature = "jit")]
+                        &mut self.scratch.page,
+                    );
                 }
-                #[cfg(not(feature = "jit"))]
-                drop(old);
                 self.next = (self.next + 1) % Self::SLOTS;
             }
         }

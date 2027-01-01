@@ -13,7 +13,7 @@ from build_control import BASE
 TARGETS = {"ubuntu-latest": "linux-x86_64", "ubuntu-24.04-arm": "linux-aarch64",
            "macos-latest": "macos-aarch64", "macos-15-intel": "macos-x86_64",
            "windows-latest": "windows-x86_64"}
-VERSION = "0.10.0"
+VERSION = "0.10.1-dev"
 
 
 def digest(data):
@@ -78,7 +78,7 @@ def package(folder, target, commit):
         jit = data["jit"]
         assert jit["control_commit"] == BASE and len(bytes.fromhex(jit["control_sha256"])) == 32
         data["ipc_samples"] = json.loads(archive.read("ipc_samples.json"))
-        versions = {"v0.9.0","v"+VERSION}
+        versions = {"v0.10.0","v"+VERSION}
         assert set(data["ipc_samples"]) == set(jit["ipc_runs"]) == set(jit["stability"]) == versions
         for version in versions:
             reports = jit["ipc_runs"][version]
@@ -111,7 +111,23 @@ def package(folder, target, commit):
     return path, checksum, data
 
 
+def slow_rounds(samples):
+    """Partition slow scored requests by the engine clock without changing ranks."""
+    rows = []
+    for number, phases in enumerate(samples, 1):
+        row = {"round": number}
+        for key, phase in PHASES.items():
+            live = [r for r in phases[phase] if r["exec_us"] is not None]
+            slow = [r for r in live if r["roundtrip_ns"] >= 1000 * THRESHOLD_US]
+            engine = sum(r["engine_us"] >= THRESHOLD_US for r in slow)
+            row[key] = {"n": len(live), "at_or_above_threshold": len(slow),
+                        "engine_also_at_or_above": engine, "engine_below": len(slow)-engine}
+        rows.append(row)
+    return rows
+
+
 def render(result):
+    commit = result["commit"]
     table = ["# NeuroVM v"+VERSION, "",
              f"[Five-platform CI]({result['workflow']}) tested commit `{result['commit']}`.",
              "", "## Resident JIT stability", "",
@@ -119,7 +135,7 @@ def render(result):
              "then the number of rounds that passed. Both percentiles must be strictly "
              "below 100.000 µs in every round. The timer includes request encoding through "
              "complete JSON decoding. No slow samples were removed.", "",
-             "| Target | warm_ipc | cold_jit | ≥ 100 µs v0.9.0 → v0.10.0 |",
+             "| Target | warm_ipc | cold_jit | Warm + cold ≥ 100 µs v0.10.0 → v0.10.1-dev |",
              "| --- | ---: | ---: | ---: |"]
     def count(target):
         return sum(target[k]["at_or_above_threshold"] for k in PHASES)
@@ -136,14 +152,14 @@ def render(result):
               "clients and workers. macOS uses private socket pairs. Linux and Windows use pipes.", ""]
     for k in PHASES:
         row = result["phase_totals"]["v"+VERSION][k]
-        base = result["phase_totals"]["v0.9.0"][k]
+        base = result["phase_totals"]["v0.10.0"][k]
         table.append(f"- `{k}` passed {row['passed_runs']}/25 rounds and every round on "
                      f"{result['passed_targets'][k]}/5 targets. Counts ≥ 100 µs went from "
                      f"{base['at_or_above_threshold']} to {row['at_or_above_threshold']} of {row['n']}.")
-    for label,key in [("v0.9.0","control"),("v0.10.0","summary")]:
+    for label,key in [("v0.10.0","control"),("v0.10.1-dev","summary")]:
         table.append(f"- {label} had {sum(map(count,result[key].values()))} of 72150 scored requests at or above 100.000 µs.")
     table += ["", "## CPU time and separate controls", "",
-              "CPU columns show median µs per run for v0.9.0 → v0.10.0. "
+              "CPU columns show median µs per run for v0.10.0 → v0.10.1-dev. "
               "Burst includes the whole client and worker process tree for 4704 requests. "
               "Sparse measures only the worker for 128 requests spaced by 2 ms on macOS. "
               "Both include startup and shutdown. These are total CPU costs, including work "
@@ -161,17 +177,17 @@ def render(result):
         row.append(f"{ctrl['p95_us']:.3f} / {ctrl['p99_us']:.3f}" if ctrl else "—")
         table.append("| "+" | ".join(row)+" |")
     table += ["", "## Changes and verification", "",
-              "The resident baseline JIT can reclaim one wiped, non-executable page on eligible targets. "
-              "Every forced compilation still emits a fresh native image. The assembler and verifier reuse "
-              "bounded workspace capacity and the Unix client uses fewer clock reads. "
+              "The worker reuses cleared bytecode buffers from retired main functions. "
+              "Every forced compilation still emits a fresh native image. Unix socket readers "
+              "reduce polling after unsuccessful waits. "
               "Each request still goes through full verification and resource checks.",
               "", "Both builds passed the 42-case checks and MCP tests on each runner. "
               "Each corpus run matched 15 values, 16 static rejections and 11 runtime traps. "
               "The combined JSON retains all IPC samples and per-binary SHA-256. "
               "Runner load can change between rounds. These observations do not guarantee deadlines. "
               "No independent audit, publisher signature or notarization is implied.", "",
-              "[Methodology](https://github.com/nhanlt2007/neurovm/blob/v0.10.0/benchmarks/README.md) "
-              "and [threat model](https://github.com/nhanlt2007/neurovm/blob/v0.10.0/THREAT_MODEL.md)."]
+              f"[Methodology](https://github.com/nhanlt2007/neurovm/blob/{commit}/benchmarks/README.md) "
+              f"and [threat model](https://github.com/nhanlt2007/neurovm/blob/{commit}/THREAT_MODEL.md)."]
     return "\n".join(table)+"\n"
 
 
@@ -189,15 +205,23 @@ def main(folder, output, run):
         path, sha, data = package(folder/("release-"+runner),target,commit)
         paths.append(path)
         result["packages"][path.name] = sha
+        data["slow_rounds"] = {}
+        for version, samples in data["ipc_samples"].items():
+            rows = slow_rounds(samples)
+            for row, report in zip(rows, data["jit"]["ipc_runs"][version]):
+                for phase in PHASES:
+                    for field in ("n", "at_or_above_threshold"):
+                        assert row[phase][field] == report[phase][field]
+            data["slow_rounds"][version] = rows
         result["platforms"][target] = data
         result["summary"][target] = data["jit"]["stability"]["v"+VERSION]
-        result["control"][target] = data["jit"]["stability"]["v0.9.0"]
+        result["control"][target] = data["jit"]["stability"]["v0.10.0"]
     result["passed_targets"] = {k:sum(row[k]["pass"] for row in result["summary"].values())
                                 for k in PHASES}
     result["phase_totals"] = {
         label: {phase: {key: sum(target[phase][key] for target in group.values())
                         for key in ("n","passed_runs","at_or_above_threshold")} for phase in PHASES}
-        for label,group in [("v0.9.0",result["control"]),("v"+VERSION,result["summary"])]}
+        for label,group in [("v0.10.0",result["control"]),("v"+VERSION,result["summary"])]}
     result["cold_jit_25_of_25"] = result["phase_totals"]["v"+VERSION]["cold_jit"]["passed_runs"] == 25
     output.mkdir(exist_ok=True,parents=True)
     for path in paths:

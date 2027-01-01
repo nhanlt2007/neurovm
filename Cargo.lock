@@ -355,7 +355,7 @@ dependencies = [
 
 [[package]]
 name = "neurovm"
-version = "0.10.0"
+version = "0.10.1-dev"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
