@@ -37,6 +37,11 @@ def self_test():
 
 
 ROUNDS = 5
+# Every build occupies each position at least once. The old and new
+# releases alternate which runs first in their pair.
+VERSIONS = ("v0.10.0", "v0.10.1-dev", "v0.10.1")
+ORDER = [[VERSIONS[i] for i in indices] for indices in
+         [(0,1,2), (2,0,1), (1,0,2), (2,1,0), (0,2,1)]]
 
 
 def stability(runs):

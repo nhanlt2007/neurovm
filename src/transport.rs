@@ -25,7 +25,7 @@ struct Backoff {
 
 impl Backoff {
     fn window(&self, budget: Duration) -> Duration {
-        if self.missed { budget / 4 } else { budget }
+        if self.missed { budget / 2 } else { budget }
     }
     fn exhausted(&mut self) {
         if self.missed {
@@ -111,12 +111,20 @@ impl Read for BurstReader {
         let started = Instant::now();
         // Keep the gap short on x86. Long PAUSE trains can delay a ready
         // socket and the next deadline check, especially on virtual CPUs.
-        // ARM uses a bounded backoff without an inner clock loop.
+        // Space out ARM reads during longer waits to avoid competing
+        // with the writer for the socket. Keep the wall-clock cap.
+        // A single miss may be a compilation. Only consecutive misses
+        // trigger the blocking period.
         for attempt in 0..144 {
             #[cfg(target_arch = "x86_64")]
             let hints = if attempt < 4 { 2 } else { 4 };
             #[cfg(not(target_arch = "x86_64"))]
-            let hints = 4 + (2 * attempt).min(24);
+            let hints = match attempt {
+                0..=3 => 4,
+                4..=11 => 12,
+                12..=23 => 24,
+                _ => 40,
+            };
             for _ in 0..hints {
                 std::hint::spin_loop();
             }
@@ -168,7 +176,7 @@ mod tests {
         assert_eq!(state.window(full), full);
         state.exhausted();
         assert!(state.after_blocking(quick));
-        assert_eq!(state.window(full), full / 4);
+        assert_eq!(state.window(full), full / 2);
         state.exhausted();
         for _ in 0..7 {
             assert!(!state.after_blocking(quick));

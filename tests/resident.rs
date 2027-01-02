@@ -218,3 +218,32 @@ fn nested_trap_preserves_fresh_frame_semantics() {
         }
     }
 }
+
+#[test]
+fn lexical_scope_spill_and_shadowing() {
+    for backend in modes() {
+        let mut resident = Resident::new(backend);
+        let p = Policy::default();
+        let src = "let a=3;let x=0;
+            if true { let a=5;
+                if true { let a=7;let b=2;let c=3;let d=4;let e=5;
+                    if true { let a=11;
+                        if true {let a=13;x=x+a;}
+                        x=x+a;}
+                    x=x+a+e;}
+                if true { let a=17; x=x+a; }
+                x=x+a;}
+            return x+a;";
+        for _ in 0..3 {
+            assert_eq!(resident.run(src, &p).outcome, Ok(Some(Value::Int(61))));
+            for bad in [
+                "if true {if true {let b=9;} if true {return b;}}return 0;",
+                "if true {if true {if true {let b=9;} if true {return b;}}}return 0;",
+                "return e;",
+                "for i in 0..1 {let n=i;}return i;",
+            ] {
+                assert!(resident.run(bad, &p).outcome.is_err());
+            }
+        }
+    }
+}

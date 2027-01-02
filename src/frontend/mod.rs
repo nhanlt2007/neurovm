@@ -47,6 +47,44 @@ impl<'a> Scope<'a> {
         }
     }
 }
+// A script, a counted loop and its body fit in three lexical scopes.
+// Never store borrowed source names across requests.
+struct Scopes<'a> {
+    inline: [Scope<'a>; 3],
+    depth: usize,
+    extra: Vec<Scope<'a>>,
+}
+impl<'a> Scopes<'a> {
+    fn new() -> Self {
+        Self {
+            inline: std::array::from_fn(|_| Scope::new()),
+            depth: 1,
+            extra: Vec::new(),
+        }
+    }
+    fn push(&mut self) {
+        if self.depth == self.inline.len() {
+            self.extra.push(Scope::new());
+        } else {
+            self.depth += 1;
+        }
+    }
+    fn pop(&mut self) {
+        if self.extra.pop().is_none() && self.depth > 1 {
+            self.depth -= 1;
+            self.inline[self.depth] = Scope::new();
+        }
+    }
+    fn last_mut(&mut self) -> Option<&mut Scope<'a>> {
+        self.extra
+            .last_mut()
+            .or_else(|| self.inline[..self.depth].last_mut())
+    }
+    fn iter(&self) -> impl DoubleEndedIterator<Item = &Scope<'a>> {
+        self.inline[..self.depth].iter().chain(&self.extra)
+    }
+}
+
 struct Parser<'a> {
     token: Token<'a>,
     lexer: lexer::Lexer<'a>,
@@ -54,7 +92,7 @@ struct Parser<'a> {
     main_type: Option<Type>,
     functions: Vec<Function>,
     id: usize,
-    scopes: Vec<Scope<'a>>,
+    scopes: Scopes<'a>,
 }
 fn function(name: &str) -> Function {
     Function {
@@ -110,7 +148,7 @@ pub(crate) fn parse_with(source: &str, buffers: &mut Buffers) -> Result<Program>
             std::mem::take(&mut buffers.0)
         },
         id: 0,
-        scopes: vec![Scope::new()],
+        scopes: Scopes::new(),
     };
     while p.eat("fn") {
         p.definition()?
@@ -257,7 +295,7 @@ impl<'a> Parser<'a> {
         }
         self.id = self.functions.len();
         self.functions.push(function(n));
-        self.scopes.push(Scope::new());
+        self.scopes.push();
         self.need("(")?;
         if !self.eat(")") {
             loop {
@@ -291,7 +329,7 @@ impl<'a> Parser<'a> {
     }
     fn body(&mut self) -> Result<()> {
         self.need("{")?;
-        self.scopes.push(Scope::new());
+        self.scopes.push();
         self.block(false)?;
         self.scopes.pop();
         self.need("}")
@@ -385,7 +423,7 @@ impl<'a> Parser<'a> {
                 let c = self.reg(Bool)?;
                 let head = self.emit(l, Op::Binary(c, Bin::Lt, i, stop));
                 let b = self.emit(l, Op::Branch(c, 0));
-                self.scopes.push(Scope::new());
+                self.scopes.push();
                 self.bind(n, i, false)?;
                 self.body()?;
                 self.scopes.pop();

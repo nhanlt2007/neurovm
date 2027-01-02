@@ -7,13 +7,13 @@ import subprocess
 import sys
 import zipfile
 
-from metrics import classify, PHASES, THRESHOLD_US, ROUNDS, stability
-from build_control import BASE
+from metrics import classify, PHASES, THRESHOLD_US, ROUNDS, stability, ORDER, VERSIONS
+from build_control import BASE, PREVIOUS
 
 TARGETS = {"ubuntu-latest": "linux-x86_64", "ubuntu-24.04-arm": "linux-aarch64",
            "macos-latest": "macos-aarch64", "macos-15-intel": "macos-x86_64",
            "windows-latest": "windows-x86_64"}
-VERSION = "0.10.1-dev"
+VERSION = "0.10.1"
 
 
 def digest(data):
@@ -78,7 +78,9 @@ def package(folder, target, commit):
         jit = data["jit"]
         assert jit["control_commit"] == BASE and len(bytes.fromhex(jit["control_sha256"])) == 32
         data["ipc_samples"] = json.loads(archive.read("ipc_samples.json"))
-        versions = {"v0.10.0","v"+VERSION}
+        assert jit["previous_commit"] == PREVIOUS and len(bytes.fromhex(jit["previous_sha256"])) == 32
+        assert jit["run_order"] == ORDER
+        versions = set(VERSIONS)
         assert set(data["ipc_samples"]) == set(jit["ipc_runs"]) == set(jit["stability"]) == versions
         for version in versions:
             reports = jit["ipc_runs"][version]
@@ -128,6 +130,7 @@ def slow_rounds(samples):
 
 def render(result):
     commit = result["commit"]
+    groups = ("control","previous","summary")
     table = ["# NeuroVM v"+VERSION, "",
              f"[Five-platform CI]({result['workflow']}) tested commit `{result['commit']}`.",
              "", "## Resident JIT stability", "",
@@ -135,7 +138,7 @@ def render(result):
              "then the number of rounds that passed. Both percentiles must be strictly "
              "below 100.000 µs in every round. The timer includes request encoding through "
              "complete JSON decoding. No slow samples were removed.", "",
-             "| Target | warm_ipc | cold_jit | Warm + cold ≥ 100 µs v0.10.0 → v0.10.1-dev |",
+             "| Target | warm_ipc | cold_jit | Warm + cold ≥ 100 µs, old → dev → new |",
              "| --- | ---: | ---: | ---: |"]
     def count(target):
         return sum(target[k]["at_or_above_threshold"] for k in PHASES)
@@ -144,22 +147,33 @@ def render(result):
         for key in PHASES:
             x = scores[key]
             row.append(f"{x['worst_p95_us']:.3f} / {x['worst_p99_us']:.3f} ({x['passed_runs']}/{ROUNDS})")
-        row.append(f"{count(result['control'][target])} → {count(scores)}")
+        row.append(" → ".join(str(count(result[g][target])) for g in groups))
         table.append("| "+" | ".join(row)+" |")
     table += ["", "Each version has 13130 repeated executions or traps and 1300 forced "
               "compilations per target. Initial runs and static rejections are retained separately. "
-              "The two versions run alternately on the same machine using their respective "
+              "v0.10.0, 6873db7 and v0.10.1 run in rotating order on the same machine using their respective "
               "clients and workers. macOS uses private socket pairs. Linux and Windows use pipes.", ""]
-    for k in PHASES:
-        row = result["phase_totals"]["v"+VERSION][k]
-        base = result["phase_totals"]["v0.10.0"][k]
-        table.append(f"- `{k}` passed {row['passed_runs']}/25 rounds and every round on "
-                     f"{result['passed_targets'][k]}/5 targets. Counts ≥ 100 µs went from "
-                     f"{base['at_or_above_threshold']} to {row['at_or_above_threshold']} of {row['n']}.")
-    for label,key in [("v0.10.0","control"),("v0.10.1-dev","summary")]:
-        table.append(f"- {label} had {sum(map(count,result[key].values()))} of 72150 scored requests at or above 100.000 µs.")
+    table += ["| Build | Warm passes | Cold passes | Warm ≥ 100 µs | Cold ≥ 100 µs | Total ≥ 100 µs |",
+              "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    for label in VERSIONS:
+        warm, cold = (result["phase_totals"][label][key] for key in ("warm_ipc","cold_jit"))
+        w, c = (x["at_or_above_threshold"] for x in (warm,cold))
+        table.append(f"| {label} | {warm['passed_runs']}/25 | {cold['passed_runs']}/25 | "
+                     f"{w}/65650 | {c}/6500 | {w+c}/72150 |")
+    table += ["", "## Tail latencies by build", "",
+              "Rows report the highest p95 / p99 in µs across the five rounds on each host. "
+              "Columns follow the same order for both phases.", "",
+              "| Target | Phase | v0.10.0 | 6873db7 | v0.10.1 |",
+              "| --- | --- | ---: | ---: | ---: |"]
+    for target in result["summary"]:
+        for phase in PHASES:
+            row = [target, phase]
+            for group in groups:
+                r = result[group][target][phase]
+                row.append(f"{r['worst_p95_us']:.3f} / {r['worst_p99_us']:.3f} ({r['passed_runs']}/5)")
+            table.append("| "+" | ".join(row)+" |")
     table += ["", "## CPU time and separate controls", "",
-              "CPU columns show median µs per run for v0.10.0 → v0.10.1-dev. "
+              "CPU columns show median µs per run for v0.10.0 → 6873db7 → v0.10.1. "
               "Burst includes the whole client and worker process tree for 4704 requests. "
               "Sparse measures only the worker for 128 requests spaced by 2 ms on macOS. "
               "Both include startup and shutdown. These are total CPU costs, including work "
@@ -170,7 +184,7 @@ def render(result):
         cli = data["jit"]["cli_repeated"]["wall_us"]
         row = [target]
         for key in ("median_client_worker_cpu_us","median_sparse_worker_cpu_us"):
-            row.append(" → ".join(str(result[k][target][key]) for k in ("control","summary"))
+            row.append(" → ".join(str(result[k][target][key]) for k in groups)
                        if key in result["summary"][target] else "—")
         row.append(f"{cli['p95']:.3f} / {cli['p99']:.3f}")
         ctrl = data["jit"].get("pipe_control",{}).get("warm_ipc")
@@ -179,7 +193,8 @@ def render(result):
     table += ["", "## Changes and verification", "",
               "The worker reuses cleared bytecode buffers from retired main functions. "
               "Every forced compilation still emits a fresh native image. Unix socket readers "
-              "reduce polling after unsuccessful waits. "
+              "reduce polling after repeated unsuccessful waits. The parser inlines three scopes "
+              "and the loop verifier uses incremental closure for the induction guard. "
               "Each request still goes through full verification and resource checks.",
               "", "Both builds passed the 42-case checks and MCP tests on each runner. "
               "Each corpus run matched 15 values, 16 static rejections and 11 runtime traps. "
@@ -198,6 +213,7 @@ def main(folder, output, run):
     result = {"version":VERSION, "commit":commit, "threshold_us":THRESHOLD_US, "unit":"µs",
               "pass_if":"every round has p95_us < threshold_us and p99_us < threshold_us",
               "rounds":ROUNDS, "control_commit":BASE, "control":{},
+              "previous_commit":PREVIOUS, "previous":{}, "run_order":ORDER,
               "workflow":f"https://github.com/nhanlt2007/neurovm/actions/runs/{run}",
               "summary":{}, "platforms":{}, "packages":{}}
     paths = []
@@ -215,14 +231,17 @@ def main(folder, output, run):
             data["slow_rounds"][version] = rows
         result["platforms"][target] = data
         result["summary"][target] = data["jit"]["stability"]["v"+VERSION]
+        result["previous"][target] = data["jit"]["stability"]["v0.10.1-dev"]
         result["control"][target] = data["jit"]["stability"]["v0.10.0"]
     result["passed_targets"] = {k:sum(row[k]["pass"] for row in result["summary"].values())
                                 for k in PHASES}
     result["phase_totals"] = {
         label: {phase: {key: sum(target[phase][key] for target in group.values())
                         for key in ("n","passed_runs","at_or_above_threshold")} for phase in PHASES}
-        for label,group in [("v0.10.0",result["control"]),("v"+VERSION,result["summary"])]}
+        for label,group in zip(VERSIONS,(result["control"],result["previous"],result["summary"]))}
     result["cold_jit_25_of_25"] = result["phase_totals"]["v"+VERSION]["cold_jit"]["passed_runs"] == 25
+    result["warm_ipc_25_of_25"] = result["phase_totals"]["v"+VERSION]["warm_ipc"]["passed_runs"] == 25
+    result["both_25_of_25"] = result["cold_jit_25_of_25"] and result["warm_ipc_25_of_25"]
     output.mkdir(exist_ok=True,parents=True)
     for path in paths:
         shutil.copyfile(path, output/path.name)

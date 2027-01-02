@@ -13,13 +13,11 @@ const INF: i128 = 1 << 100;
 struct Zone([[i128; 3]; 3]);
 impl Zone {
     fn initial(start: Range, stop: Range) -> Self {
-        let mut z = Self([
-            [0, -i128::from(start.0), -i128::from(stop.0)],
-            [i128::from(start.1), 0, INF],
-            [i128::from(stop.1), INF, 0],
-        ]);
-        z.close();
-        z
+        // Independent intervals. The tightest cross bounds are the
+        // two paths through zero. Widen before negating i64::MIN.
+        let (a, b) = (i128::from(start.0), i128::from(start.1));
+        let (c, d) = (i128::from(stop.0), i128::from(stop.1));
+        Self([[0, -a, -c], [b, 0, b - c], [d, d - a, 0]])
     }
     fn close(&mut self) {
         for k in 0..3 {
@@ -34,9 +32,18 @@ impl Zone {
         }
     }
     fn body(mut self) -> Option<Self> {
-        self.0[I][N] = self.0[I][N].min(-1);
-        self.close();
-        (0..3).all(|k| self.0[k][k] >= 0).then_some(self)
+        // Incremental closure of a closed three-node DBM under i-n <= -1.
+        // A negative cycle exists exactly when the reverse edge is < 1.
+        // Only paths through the new edge can tighten other bounds.
+        if self.0[N][I] < 1 {
+            return None;
+        }
+        if self.0[I][N] >= 0 {
+            self.0[I][N] = -1;
+            self.0[I][Z] = self.0[I][Z].min(self.0[N][Z] - 1);
+            self.0[Z][N] = self.0[Z][N].min(self.0[Z][I] - 1);
+        }
+        Some(self)
     }
     fn step(mut self) -> Self {
         for k in [Z, N] {
@@ -57,6 +64,11 @@ impl Zone {
                 if back.0[I][k] > header.0[I][k] {
                     header.0[I][k] = self.0[I][k].max(self.0[N][k]);
                 }
+            }
+            // The previous header was closed. At a fixed point the
+            // matrix has not changed and another closure is redundant.
+            if header == old {
+                return Some(body);
             }
             header.close();
             if header == old {
@@ -94,7 +106,15 @@ pub(super) fn check(
         let can_exit = f.code[head + 2..back]
             .iter()
             .any(|i| matches!(i.op, Op::Return(_)));
-        let mut offsets = vec![None; f.types.len()];
+        // The structure pass limits the spill to 1024 registers.
+        let mut local = [None; 32];
+        let mut spill;
+        let offsets = if f.types.len() <= local.len() {
+            &mut local[..f.types.len()]
+        } else {
+            spill = vec![None; f.types.len()];
+            &mut spill[..]
+        };
         offsets[index as usize] = Some(0_i128);
         // Stop at conditional control flow: an endpoint witness must dominate
         // the back edge. Keep all dynamic bounds guards even after proof.
@@ -160,4 +180,62 @@ pub(super) fn check(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn generic_body(mut z: Zone) -> Option<Zone> {
+        z.0[I][N] = z.0[I][N].min(-1);
+        z.close();
+        (0..3).all(|k| z.0[k][k] >= 0).then_some(z)
+    }
+
+    #[test]
+    fn incremental_guard_matches_full_closure() {
+        let points = [
+            i64::MIN,
+            i64::MIN + 1,
+            -9,
+            -2,
+            -1,
+            0,
+            1,
+            2,
+            9,
+            i64::MAX - 1,
+            i64::MAX,
+        ];
+        let mut ranges = vec![];
+        for (i, &lo) in points.iter().enumerate() {
+            for &hi in &points[i..] {
+                ranges.push(Range(lo, hi));
+            }
+        }
+        for &first in &ranges {
+            for &stop in &ranges {
+                let mut full = Zone([
+                    [0, -i128::from(first.0), -i128::from(stop.0)],
+                    [i128::from(first.1), 0, INF],
+                    [i128::from(stop.1), INF, 0],
+                ]);
+                full.close();
+                assert_eq!(Zone::initial(first, stop), full);
+                let mut current = full;
+                for _ in 0..4 {
+                    let reference = generic_body(current);
+                    assert_eq!(current.body(), reference);
+                    let Some(body) = reference else { break };
+                    let back = body.step();
+                    for k in [Z, N] {
+                        if back.0[I][k] > current.0[I][k] {
+                            current.0[I][k] = full.0[I][k].max(full.0[N][k]);
+                        }
+                    }
+                    current.close();
+                }
+            }
+        }
+    }
 }

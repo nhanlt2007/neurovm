@@ -11,8 +11,8 @@ import tempfile
 import time
 import zipfile
 
-from metrics import classify, self_test, stability, ROUNDS
-from build_control import BASE, CONTROL, WORKER
+from metrics import classify, self_test, stability, ROUNDS, ORDER, VERSIONS
+from build_control import BASE, CONTROL, WORKER, PREVIOUS, DEV_DIR, DEV_WORKER
 from check_mcp import check as check_mcp
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,7 +70,7 @@ def percentiles(samples, field):
 
 
 def verify(binary,backend,report,files,expected):
-    assert report["backend"]==backend and report["version"]=="0.10.1-dev"
+    assert report["backend"]==backend and report["version"]=="0.10.1"
     assert report["jit_feature"]==(binary==FULL) and not report["debug_assertions"]
     assert report["cases"]==42 and report["warmups_per_case"]==1 and report["repeats_per_case"]==101
     assert [report[k] for k in ("TP","FP","TN","FN","mismatches","static_rejections","runtime_traps")]==[27,0,15,0,0,16,11]
@@ -234,45 +234,47 @@ def resident(files, facts, expected, transport, client, worker):
 def measurements(jit, files, facts, expected):
     transport = "socket_pair" if sys.platform == "darwin" else "pipes"
     assert invoke(WORKER,"--version") == "neurovm 0.10.0"
-    workers = {"v0.10.0": WORKER, "v0.10.1-dev": FULL}
+    assert invoke(DEV_WORKER,"--version") == "neurovm 0.10.1-dev"
+    workers = dict(zip(VERSIONS, (WORKER, DEV_WORKER, FULL)))
+    assert len(ORDER) == ROUNDS and all(sorted(order) == sorted(workers) for order in ORDER)
     runs = {name: [] for name in workers}
     samples = {name: [] for name in workers}
     clients = {}
     control = None
     with tempfile.TemporaryDirectory() as tmp:
-        for name,root in zip(workers,(CONTROL,ROOT)):
+        for name,root in zip(workers,(CONTROL,DEV_DIR,ROOT)):
             client = Path(tmp) / (name + ("-client.exe" if os.name == "nt" else "-client"))
             subprocess.run(["rustc","--edition=2024","-O","-Dwarnings",
                             str(root/"examples/bench_ipc.rs"),"-o",str(client)],check=True)
             clients[name] = client
-        for i in range(ROUNDS):
-            order = list(workers)
-            if i % 2:
-                order.reverse()
+        for order in ORDER:
             for name in order:
                 result, raw = resident(files,facts,expected,transport,clients[name],workers[name])
                 runs[name].append(result)
                 samples[name].append(raw)
         if transport == "socket_pair":
-            jit["pipe_control"], control = resident(files,facts,expected,"pipes",clients["v0.10.1-dev"],FULL)
-            for i in range(ROUNDS):
-                for name in (list(workers) if i % 2 == 0 else list(reversed(workers))):
+            jit["pipe_control"], control = resident(files,facts,expected,"pipes",clients["v0.10.1"],FULL)
+            for i,order in enumerate(ORDER):
+                for name in order:
                     runs[name][i]["sparse_worker_cpu_us"] = sparse_cpu(workers[name])
+    jit["run_order"] = ORDER
+    jit["previous_commit"] = PREVIOUS
+    jit["previous_sha256"] = sha(DEV_WORKER.read_bytes())
     jit["control_commit"] = BASE
     jit["control_sha256"] = sha(WORKER.read_bytes())
     jit["ipc_runs"] = runs
     jit["stability"] = {name:stability(rows) for name,rows in runs.items()}
-    jit["resident_ipc"] = runs["v0.10.1-dev"][0]
+    jit["resident_ipc"] = runs["v0.10.1"][0]
     return samples, control
 
 
 def main():
     self_test()
     files=sorted((ROOT/"tests/payloads").glob("*.nvm"))+sorted((ROOT/"tests/edge_cases_v2").glob("*.nvm"))
-    digests={b:sha(b.read_bytes()) for b in [FULL,LITE,WORKER]}
+    digests={b:sha(b.read_bytes()) for b in [FULL,LITE,WORKER,DEV_WORKER]}
     for b in (FULL,LITE):
         check_mcp(b)
-        assert invoke(b,"--version")=="neurovm 0.10.1-dev"
+        assert invoke(b,"--version")=="neurovm 0.10.1"
     full=bench(FULL)
     lite=bench(LITE)
     commit = os.environ.get("GITHUB_SHA")
@@ -312,7 +314,7 @@ def main():
     if control is not None:
         data["pipe_control.json"]=json.dumps(control,separators=(",",":")).encode()
     data["SHA256SUMS"]="".join(f"{sha(v)}  {k}\n" for k,v in data.items()).encode()
-    package=OUT/f"neurovm-v0.10.1-dev-{full['os']}-{full['arch']}.zip"
+    package=OUT/f"neurovm-v0.10.1-{full['os']}-{full['arch']}.zip"
     with zipfile.ZipFile(package,"w") as z:
         for name,value in data.items():
             item=zipfile.ZipInfo(name)
