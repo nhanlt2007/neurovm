@@ -1,9 +1,8 @@
 //! Private, synchronous stdio. Each request is two little-endian u32s
 //! (source byte length and fuel) followed by exactly that many UTF-8 bytes.
 //! Each response is a single JSON receipt line. Close on framing errors.
-use crate::cli::Receipt;
+use crate::cli::append_receipt;
 use neurovm::{Backend, Policy, Resident, frontend::SOURCE_LIMIT};
-use std::fmt::Write as _;
 use std::io::{self, BufRead, Write};
 
 fn process(
@@ -34,7 +33,8 @@ fn process(
         let buffered = if n == 0 { &[][..] } else { input.fill_buf()? };
         let reply = |report| {
             line.clear();
-            writeln!(&mut line, "{}", Receipt(&report)).map_err(io::Error::other)?;
+            append_receipt(&mut line, &report).map_err(io::Error::other)?;
+            line.push('\n');
             output.write_all(line.as_bytes())?;
             output.flush()
         };

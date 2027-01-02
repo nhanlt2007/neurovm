@@ -19,76 +19,98 @@ pub fn value(v: Value) -> String {
 fn nanos(us: f64) -> u64 {
     (us * 1000.0).round() as u64
 }
-struct DurationUs(Option<f64>);
-impl std::fmt::Display for DurationUs {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self.0 {
-            Some(v) => {
-                let n = nanos(v);
-                write!(f, "{}.{:03}", n / 1000, n % 1000)
-            }
-            None => f.write_str("null"),
+// All timestamps have nanosecond resolution. Emit the decimal point and
+// fractional zeroes in one pass, including the leading zero for tiny values.
+fn duration<const DIGITS: usize>(out: &mut impl std::fmt::Write, mut ns: u64) -> std::fmt::Result {
+    const { assert!(DIGITS == 3 || DIGITS == 6) };
+    // At most 20 digits of u64 plus one separator.
+    let mut bytes = [b'0'; 21];
+    let point = bytes.len() - DIGITS - 1;
+    bytes[point] = b'.';
+    let mut start = bytes.len();
+    loop {
+        start -= 1;
+        if start == point {
+            start -= 1;
         }
+        bytes[start] += (ns % 10) as u8;
+        ns /= 10;
+        if ns == 0 {
+            break;
+        }
+    }
+    out.write_str(std::str::from_utf8(&bytes[start.min(point - 1)..]).map_err(|_| std::fmt::Error)?)
+}
+
+fn optional_us(out: &mut impl std::fmt::Write, us: Option<f64>) -> std::fmt::Result {
+    match us {
+        Some(v) => duration::<3>(out, nanos(v)),
+        None => out.write_str("null"),
     }
 }
 
-pub struct Receipt<'a>(pub &'a Report);
-impl std::fmt::Display for Receipt<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let r = self.0;
-        let status = match &r.outcome {
-            Ok(Some(_)) => "executed",
-            Ok(None) => "verified",
-            Err(_) if r.exec_us.is_some() => "trapped",
-            Err(_) => "rejected",
-        };
+pub fn append_receipt(f: &mut impl std::fmt::Write, r: &Report) -> std::fmt::Result {
+    let status = match &r.outcome {
+        Ok(Some(_)) => "executed",
+        Ok(None) => "verified",
+        Err(_) if r.exec_us.is_some() => "trapped",
+        Err(_) => "rejected",
+    };
+    f.write_str(r#"{"backend":""#)?;
+    f.write_str(r.backend.name())?;
+    f.write_str(r#"","compile_us":"#)?;
+    optional_us(f, r.compile_us)?;
+    f.write_str(r#","status":""#)?;
+    f.write_str(status)?;
+    f.write_str(r#"","result":"#)?;
+    match &r.outcome {
+        Ok(Some(Value::Int(i))) => write!(f, "{i}")?,
+        Ok(Some(Value::Float(v))) => write!(f, "{v:?}")?,
+        Ok(Some(Value::Bool(b))) => write!(f, "{b}")?,
+        _ => f.write_str("null")?,
+    }
+    f.write_str(r#","diagnostic":"#)?;
+    if let Err(e) = &r.outcome {
         write!(
             f,
-            r#"{{"backend":"{}","compile_us":{},"status":"{status}","result":"#,
-            r.backend.name(),
-            DurationUs(r.compile_us)
+            r#"{{"line":{},"reason":{},"register":"#,
+            e.line,
+            Quoted(e.reason)
         )?;
-        match &r.outcome {
-            Ok(Some(Value::Int(i))) => write!(f, "{i}")?,
-            Ok(Some(Value::Float(v))) => write!(f, "{v:?}")?,
-            Ok(Some(Value::Bool(b))) => write!(f, "{b}")?,
-            _ => f.write_str("null")?,
-        }
-        f.write_str(r#","diagnostic":"#)?;
-        if let Err(e) = &r.outcome {
-            write!(
-                f,
-                r#"{{"line":{},"reason":{},"register":"#,
-                e.line,
-                Quoted(e.reason)
-            )?;
-            if let Some(reg) = e.register {
-                write!(f, "{reg}")?;
-            } else {
-                f.write_str("null")?;
-            }
-            f.write_str(r#","abstract_interval":"#)?;
-            if let Some(s) = &e.abstract_interval {
-                write!(f, "{}", Quoted(s))?;
-            } else {
-                f.write_str("null")?;
-            }
-            write!(f, r#","detail":{}}}"#, Quoted(&e.detail))?;
+        if let Some(reg) = e.register {
+            write!(f, "{reg}")?;
         } else {
             f.write_str("null")?;
         }
-        let elapsed = nanos(r.elapsed_us);
-        write!(
-            f,
-            r#","fuel_used":{},"peak_mem_bytes":{},"verify_us":{},"exec_us":{},"elapsed_us":{},"elapsed_ms":{}.{:06}}}"#,
-            r.stats.fuel_used,
-            r.stats.peak_mem_bytes,
-            DurationUs(Some(r.verify_us)),
-            DurationUs(r.exec_us),
-            DurationUs(Some(r.elapsed_us)),
-            elapsed / 1_000_000,
-            elapsed % 1_000_000
-        )
+        f.write_str(r#","abstract_interval":"#)?;
+        if let Some(s) = &e.abstract_interval {
+            write!(f, "{}", Quoted(s))?;
+        } else {
+            f.write_str("null")?;
+        }
+        write!(f, r#","detail":{}}}"#, Quoted(&e.detail))?;
+    } else {
+        f.write_str("null")?;
+    }
+    let elapsed = nanos(r.elapsed_us);
+    write!(
+        f,
+        r#","fuel_used":{},"peak_mem_bytes":{},"verify_us":"#,
+        r.stats.fuel_used, r.stats.peak_mem_bytes
+    )?;
+    duration::<3>(f, nanos(r.verify_us))?;
+    f.write_str(r#","exec_us":"#)?;
+    optional_us(f, r.exec_us)?;
+    f.write_str(r#","elapsed_us":"#)?;
+    duration::<3>(f, elapsed)?;
+    f.write_str(r#","elapsed_ms":"#)?;
+    duration::<6>(f, elapsed)?;
+    f.write_str("}")
+}
+struct Receipt<'a>(&'a Report);
+impl std::fmt::Display for Receipt<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        append_receipt(f, self.0)
     }
 }
 pub fn receipt(r: &Report) -> String {
@@ -206,4 +228,48 @@ pub fn dispatch() -> Result<u8> {
     } else {
         0
     })
+}
+
+#[cfg(test)]
+mod receipt_tests {
+    use super::*;
+    #[test]
+    fn durations_match_fixed_point_reference() -> std::fmt::Result {
+        let mut ns = 1_u64;
+        for _ in 0..20 {
+            for v in [ns - 1, ns, ns + 1, u64::MAX] {
+                let mut actual = String::new();
+                duration::<3>(&mut actual, v)?;
+                assert_eq!(actual, format!("{}.{:03}", v / 1000, v % 1000));
+                actual.clear();
+                duration::<6>(&mut actual, v)?;
+                assert_eq!(actual, format!("{}.{:06}", v / 1_000_000, v % 1_000_000));
+            }
+            ns = ns.saturating_mul(10);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn receipt_writes_identical_json_to_cli_and_stream() -> std::fmt::Result {
+        for src in [
+            "return 3;",
+            "return true;",
+            "return 1.5;",
+            "return 2/0;",
+            "while true{}return 1;",
+        ] {
+            let mut r = neurovm::evaluate(src, &Policy::default(), true, false);
+            r.elapsed_us = 1234.567;
+            r.verify_us = 0.001;
+            let mut buf = String::from("prior\n");
+            append_receipt(&mut buf, &r)?;
+            let line = &buf["prior\n".len()..];
+            assert_eq!(line, receipt(&r));
+            assert!(line.ends_with(r#""elapsed_us":1234.567,"elapsed_ms":1.234567}"#));
+            assert!(line.contains(r#""verify_us":0.001"#));
+            assert!(crate::json::parse(line).is_some());
+        }
+        Ok(())
+    }
 }

@@ -173,38 +173,38 @@ The [v0.10.0 five-platform CI data](https://github.com/nhanlt2007/neurovm/releas
 
 | Version | Phase | Samples | Worst p95 (µs) | Worst p99 (µs) | ≥ 100 µs | Rounds passed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| v0.10.0 | `warm_ipc` | 13130 | 12.791 | 17.083 | 9 | 5/5 |
-| v0.10.0 | `cold_jit` | 1300 | 24.458 | 91.750 | 2 | 5/5 |
-| v0.10.1-dev | `warm_ipc` | 13130 | 12.167 | 15.333 | 7 | 5/5 |
-| v0.10.1-dev | `cold_jit` | 1300 | 26.125 | 49.834 | 0 | 5/5 |
+| v0.10.0 | `warm_ipc` | 13130 | 5.750 | 6.542 | 0 | 5/5 |
+| v0.10.0 | `cold_jit` | 1300 | 14.583 | 23.250 | 1 | 5/5 |
+| v0.10.1-dev | `warm_ipc` | 13130 | 5.750 | 7.167 | 0 | 5/5 |
+| v0.10.1-dev | `cold_jit` | 1300 | 14.208 | 24.875 | 1 | 5/5 |
 
-For 128 requests with 2 ms pauses, median worker CPU time went from 6890 µs to 7024 µs. Median combined CPU time over a burst of 4704 requests went from 76036 µs to 83495 µs. Both include startup and shutdown. The separate 260-process CLI control measured 8572.084 µs p95 and 10246.500 µs p99. See the [methodology](benchmarks/README.md) for sample populations and limitations.
+For 128 requests with 2 ms pauses, median worker CPU time went from 5508 µs to 4219 µs. Median combined CPU time over a burst of 4704 requests went from 39399 µs to 38060 µs. Both include startup and shutdown. The separate 260-process CLI control measured 3227.000 µs p95 and 4271.541 µs p99. See the [methodology](benchmarks/README.md) for sample populations and limitations.
 
 ### Local engine and CLI details
 
 | JIT first use (µs) | Samples | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |
-| Lowering and native compilation | 2626 | 4.834 | 6.875 | 10.709 |
-| Parse through first execution | 2626 | 11.416 | 17.041 | 24.833 |
-| Compilation per CLI process | 26 | 14.917 | 23.333 | 24.584 |
-| First evaluation per CLI process | 26 | 48.208 | 63.208 | 71.833 |
-| Parent launch through CLI exit | 26 | 5758.917 | 8631.292 | 12401.959 |
+| Lowering and native compilation | 2626 | 2.583 | 4.375 | 6.541 |
+| Parse through first execution | 2626 | 5.958 | 10.084 | 13.500 |
+| Compilation per CLI process | 26 | 8.125 | 10.958 | 12.250 |
+| First evaluation per CLI process | 26 | 22.458 | 35.833 | 64.042 |
+| Parent launch through CLI exit | 26 | 2630.541 | 4846.500 | 5699.584 |
 
 The last row includes process creation, file I/O, output capture and exit. The other rows use internal timers. Each of the 26 CLI observations comes from a separate process with one program and no warmup. At this sample size p99 is the slowest input. Warm samples include fresh parsing and verification with a one-entry code cache. Warm and all-case cold columns below include all 42 programs. Each column uses 4242 evaluations per configuration.
 
 | Configuration | Warm p50 (µs) | Warm p95 (µs) | Warm p99 (µs) | Cold p95 (µs) | Cold p99 (µs) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interpreter-only build | 0.709 | 5.125 | 7.167 | 6.958 | 8.083 |
-| Default build, interpreter | 0.750 | 4.875 | 7.042 | 6.458 | 7.417 |
-| Default build, single-pass JIT | 0.750 | 4.125 | 6.167 | 16.208 | 22.166 |
+| Interpreter-only build | 0.458 | 2.917 | 4.084 | 3.833 | 4.417 |
+| Default build, interpreter | 0.458 | 2.834 | 4.125 | 3.833 | 4.417 |
+| Default build, single-pass JIT | 0.500 | 2.625 | 3.750 | 9.417 | 12.209 |
 
 These three extra workloads are separate from the 42-case score. Speedup divides default-build interpreter warm p50 by JIT warm p50.
 
 | Workload | Interpreter-only p50 (µs) | Interpreter p50 (µs) | JIT p50 (µs) | Speedup |
 | --- | ---: | ---: | ---: | ---: |
-| 2048-term dot product | 151.708 | 140.334 | 18.292 | 7.67× |
-| Sieve below 512 | 46.917 | 50.500 | 9.416 | 5.36× |
-| 100 × 100 nested loops | 318.750 | 326.375 | 33.333 | 9.79× |
+| 2048-term dot product | 81.833 | 84.708 | 11.166 | 7.59× |
+| Sieve below 512 | 26.250 | 37.917 | 5.500 | 6.89× |
+| 100 × 100 nested loops | 176.333 | 186.250 | 18.750 | 9.93× |
 
 Run `neurovm bench` to compare the interpreter and single-pass JIT. Use `neurovm bench --backend cranelift` to measure optimizing compilation separately. The [methodology](benchmarks/README.md) explains the independent binary checks, memory-case fuel policy and nearest-rank percentiles. Timings depend on the program and host. Tracing and optimizing compilation can cost substantially more.
 
